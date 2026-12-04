@@ -452,6 +452,35 @@
 
     /* ── Success Inline ──────────────────────────────────────────────────── */
 
+    function motionTranslate(text) {
+        var i18n = global.wp && global.wp.i18n ? global.wp.i18n : null;
+        return i18n && typeof i18n.__ === 'function' ? i18n.__(text, 'beepbeep-ai-alt-text-generator') : text;
+    }
+
+    /** Inline message next to the CTA without the success tick (4.6.148). */
+    function showNeutralInline(anchor, message, ttl) {
+        if (!anchor || !anchor.parentNode) return null;
+        var existing = anchor.parentNode.querySelector('.bbai-success-inline');
+        if (existing) existing.remove();
+        var el = document.createElement('div');
+        el.className = 'bbai-success-inline bbai-success-inline--neutral';
+        el.setAttribute('role', 'status');
+        var text = document.createElement('span');
+        text.className = 'bbai-success-inline__text';
+        text.textContent = message;
+        el.appendChild(text);
+        anchor.parentNode.insertBefore(el, anchor.nextSibling);
+        if (ttl !== 0) {
+            setTimeout(function () {
+                if (!el.parentNode) return;
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 240ms ease';
+                setTimeout(function () { if (el.parentNode) el.remove(); }, 260);
+            }, ttl || 6000);
+        }
+        return el;
+    }
+
     function showSuccessInline(anchor, message, ttl) {
         if (!anchor) return null;
 
@@ -680,6 +709,14 @@
         setTimeout(function () {
             removeMessage('bbai-process-message');
 
+            // Nothing succeeded: never claim success behind the failure modal.
+            if (successes <= 0 && failures > 0) {
+                if (result.providerUnavailable) {
+                    showNeutralInline(cta, motionTranslate("Alt text couldn't be generated right now"), 8000);
+                }
+                return;
+            }
+
             var msg = 'All missing ALT text generated';
             if (mode === 'fix-all-issues' && failures === 0) {
                 msg = successes + ' image' + (successes !== 1 ? 's' : '') + ' optimized';
@@ -802,7 +839,8 @@
                 completeProcess({
                     successes: state.successes || 0,
                     failures: state.failures || 0,
-                    mode: state.mode || ''
+                    mode: state.mode || '',
+                    providerUnavailable: !!state.providerUnavailable
                 });
             }
 
