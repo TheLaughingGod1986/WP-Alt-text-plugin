@@ -378,7 +378,7 @@ $bbai_daily_button_attrs = static function ( array $action ): string {
 					<?php
 					$bbai_free_limit_note = $bbai_daily_remaining <= 0
 						? __( 'You’ve used all 25 generations included in your plan this month.', 'beepbeep-ai-alt-text-generator' )
-						: __( 'Free plan: up to 5 generations today, within your 25 monthly credits.', 'beepbeep-ai-alt-text-generator' );
+						: __( 'Your plan allows up to 5 generations a day, out of your 25 credits each month.', 'beepbeep-ai-alt-text-generator' );
 					?>
 					<p class="bbai-daily-limit-note" data-bbai-daily-limit-note="1" data-bbai-monthly-remaining="<?php echo esc_attr( (string) $bbai_daily_remaining ); ?>">
 						<?php echo esc_html( $bbai_free_limit_note ); ?>

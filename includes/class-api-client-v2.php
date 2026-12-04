@@ -74,6 +74,13 @@ class API_Client_V2 {
 			? sanitize_text_field( (string) $extra_headers['X-Generation-Run-ID'] )
 			: '';
 
+		// Generation: at most one retry, and only for transient network errors.
+		// Provider-side 5xx (e.g. 503 provider_rate_limited) are never retried here.
+		if ( $is_generation_request ) {
+			$max_attempts = min( (int) $max_attempts, 2 );
+		}
+		$transient_network_retries = 0;
+
 		if ( $is_generation_request && '' === $generation_run_id ) {
 			$generation_run_id = function_exists( 'wp_generate_uuid4' )
 				? wp_generate_uuid4()
@@ -122,6 +129,13 @@ class API_Client_V2 {
 
 			if ( ! $this->should_retry_api_error( $response ) ) {
 				return $response;
+			}
+
+			if ( $is_generation_request ) {
+				if ( ! $this->is_transient_network_error( $response ) || $transient_network_retries >= 1 ) {
+					return $response;
+				}
+				++$transient_network_retries;
 			}
 
 			++$attempt;
@@ -1006,6 +1020,7 @@ class API_Client_V2 {
 				$backend_error_code    = is_string( $data['code'] ?? '' ) ? ( $data['code'] ?? '' ) : '';
 				$backend_error_message = is_string( $data['message'] ?? $data['error'] ?? '' ) ? ( $data['message'] ?? $data['error'] ?? '' ) : '';
 			}
+			$backend_error_code_alt = ( is_array( $data ) && isset( $data['error_code'] ) && is_string( $data['error_code'] ) ) ? $data['error_code'] : '';
 
 			// Check for "User not found" errors first (these come back as 500 sometimes)
 			// Exception: For checkout endpoints, don't clear token here - let create_checkout_session() handle retry without token
@@ -1075,16 +1090,24 @@ class API_Client_V2 {
 				$error_message = __( 'The authentication server is temporarily unavailable. Please try again in a few minutes.', 'beepbeep-ai-alt-text-generator' );
 			}
 
+			// Alt text generation 5xx (including 503 provider_rate_limited, which the
+			// backend returns for any provider 429): one calm message. The backend
+			// releases the reservation on this path, so nothing is used.
+			if ( false !== strpos( $endpoint_str, 'api/alt-text' ) ) {
+				$error_message = self::get_generation_unavailable_message();
+			}
+
 			return new \WP_Error(
 				'server_error',
 				$error_message,
 				array(
-					'status_code'     => $status_code,
-					'endpoint'        => $endpoint,
-					'error_details'   => $error_details,
-					'backend_code'    => $backend_error_code,
-					'backend_message' => $backend_error_message,
-					'retryable'       => array_key_exists( 'retryable', $data ) ? (bool) $data['retryable'] : null,
+					'status_code'        => $status_code,
+					'endpoint'           => $endpoint,
+					'error_details'      => $error_details,
+					'backend_code'       => $backend_error_code,
+					'backend_error_code' => $backend_error_code_alt,
+					'backend_message'    => $backend_error_message,
+					'retryable'          => array_key_exists( 'retryable', $data ) ? (bool) $data['retryable'] : null,
 				)
 			);
 		}
@@ -1097,6 +1120,60 @@ class API_Client_V2 {
 			'data'        => $data,
 			'success'     => $status_code >= 200 && $status_code < 300,
 		);
+	}
+
+	/**
+	 * Calm message for a generation failure on our side (backend/provider 5xx).
+	 * Marketing copy, 4 Dec 2026. Body of the "nothing succeeded" screen.
+	 */
+	public static function get_generation_unavailable_message() {
+		return __( 'This is a problem on our side, not your site. No tries or credits were used. Please try again later.', 'beepbeep-ai-alt-text-generator' );
+	}
+
+	/**
+	 * Whether a generation error came from the backend/provider side (HTTP 5xx),
+	 * e.g. 503 provider_rate_limited. The backend releases the reservation on
+	 * this path. Quota / limit errors (402, 429) are not included.
+	 *
+	 * @param mixed $error WP_Error from the API client.
+	 */
+	public static function is_provider_side_generation_error( $error ) {
+		if ( ! is_wp_error( $error ) ) {
+			return false;
+		}
+		$code = (string) $error->get_error_code();
+		if ( in_array( $code, array( 'limit_reached', 'quota_exhausted', 'daily_quota_exceeded', 'bbai_trial_exhausted', 'quota_check_mismatch', 'insufficient_credits' ), true ) ) {
+			return false;
+		}
+		$data   = $error->get_error_data();
+		$status = ( is_array( $data ) && isset( $data['status_code'] ) ) ? (int) $data['status_code'] : 0;
+		if ( 402 === $status || 429 === $status ) {
+			return false;
+		}
+		if ( $status >= 500 && $status <= 599 ) {
+			return true;
+		}
+		foreach ( array( 'backend_code', 'backend_error_code' ) as $key ) {
+			$backend = ( is_array( $data ) && isset( $data[ $key ] ) && is_scalar( $data[ $key ] ) ) ? strtolower( (string) $data[ $key ] ) : '';
+			if ( 'upstream_rate_limited' === $backend || 0 === strpos( $backend, 'provider_' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Transient network failure between this site and the backend (no HTTP status).
+	 *
+	 * @param mixed $error WP_Error.
+	 */
+	private function is_transient_network_error( $error ) {
+		if ( ! is_wp_error( $error ) ) {
+			return false;
+		}
+		$data   = $error->get_error_data();
+		$status = ( is_array( $data ) && isset( $data['status_code'] ) ) ? (int) $data['status_code'] : 0;
+		return 0 === $status && in_array( (string) $error->get_error_code(), array( 'api_timeout', 'api_unreachable' ), true );
 	}
 
 	/**

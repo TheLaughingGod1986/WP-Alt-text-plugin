@@ -4,6 +4,13 @@ All notable changes to this plugin are documented in this file.
 
 The format is loosely based on Keep a Changelog, but optimized for internal release notes.
 
+### 4.6.148 - 2026-12-04
+
+- Show one clear message when alt text can't be generated, instead of a success message and ticks.
+- A batch now stops after the first failure of this kind, instead of retrying each image.
+- An empty media library no longer says your scanned images have ALT text coverage.
+- Wording updates on the dashboard.
+
 ### 4.6.147 - 2026-11-26
 
 - After a bulk run uses your last credits, the summary now shows how to continue.

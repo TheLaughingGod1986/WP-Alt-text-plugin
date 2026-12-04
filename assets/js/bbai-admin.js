@@ -3624,7 +3624,7 @@
             ? (
                 monthlyRemainingNow !== null && monthlyRemainingNow > 0
                     ? sprintf(
-                        __("That's the daily free limit (5/day). You still have %d of your monthly credits left — they become available again tomorrow, or upgrade to continue now.", 'beepbeep-ai-alt-text-generator'),
+                        __("That's your daily limit of 5 generations. You still have %d of your monthly credits left — they become available again tomorrow, or upgrade to continue now.", 'beepbeep-ai-alt-text-generator'),
                         monthlyRemainingNow
                     )
                     : __('Your daily allowance refreshes automatically tomorrow. Upgrade to continue generating before it refreshes.', 'beepbeep-ai-alt-text-generator')
@@ -3675,7 +3675,7 @@
                     }
                     if (monthlyRemainingNow !== null && monthlyRemainingNow > 0) {
                         usageNote.textContent = sprintf(
-                            __("Daily limit reached for today (5/day). %d monthly credits still left — available again tomorrow.", 'beepbeep-ai-alt-text-generator'),
+                            __("Daily limit reached for today (5/day). %d monthly credits still left. Your daily limit resets tomorrow.", 'beepbeep-ai-alt-text-generator'),
                             monthlyRemainingNow
                         );
                     } else {
@@ -6739,7 +6739,9 @@
         );
         setText(
             '[data-bbai-guest-site-health-message]',
-            missing === 0
+            missing === 0 && total <= 0
+                ? __('No images in your media library yet. Upload some, then click Generate.', 'beepbeep-ai-alt-text-generator')
+                : missing === 0
                 ? __('Your scanned images now have ALT text coverage.', 'beepbeep-ai-alt-text-generator')
                 : (missing === 1
                     ? __('You’re almost there. Only 1 image still needs ALT text.', 'beepbeep-ai-alt-text-generator')
@@ -18734,12 +18736,15 @@
 
         $modal.attr('data-bbai-bulk-progress-mode', mode);
         $modal.toggleClass('bbai-modal--complete', isComplete && !hasIssues);
+        var providerUnavailable = isProviderUnavailableCompletion(state);
         if (isComplete && !hasIssues) {
             $modal.find('.bbai-bulk-progress__title').text(__('All images processed 🎉', 'beepbeep-ai-alt-text-generator'));
         } else {
             $modal.find('.bbai-bulk-progress__title').text(
                 isFailure
-                    ? (getBulkProgressOnlySkippedMessage(state) || __('Generation failed', 'beepbeep-ai-alt-text-generator'))
+                    ? (getBulkProgressOnlySkippedMessage(state) || (providerUnavailable
+                        ? getProviderUnavailableTitle()
+                        : __('Generation failed', 'beepbeep-ai-alt-text-generator')))
                     : (outcome === 'partial'
                         ? __('Completed with issues', 'beepbeep-ai-alt-text-generator')
                         : buildBulkProgressHeaderTitle(state))
@@ -18864,12 +18869,19 @@
                 !hasIssues
                     ? __('All images processed 🎉', 'beepbeep-ai-alt-text-generator')
                     : (isFailure
-                        ? (getBulkProgressOnlySkippedMessage(state) || __('Generation failed', 'beepbeep-ai-alt-text-generator'))
-                        : sprintf(
-                            __('%1$s of %2$s images processed', 'beepbeep-ai-alt-text-generator'),
-                            formatDashboardNumber(state.processed),
-                            formatDashboardNumber(state.total)
-                        ))
+                        ? (getBulkProgressOnlySkippedMessage(state) || (providerUnavailable
+                            ? getProviderUnavailableTitle()
+                            : __('Generation failed', 'beepbeep-ai-alt-text-generator')))
+                        : (providerUnavailable
+                            ? sprintf(
+                                _n('%s image optimised', '%s images optimised', Math.max(0, parseInt(state.processed, 10) || 0), 'beepbeep-ai-alt-text-generator'),
+                                formatDashboardNumber(state.processed)
+                            )
+                            : sprintf(
+                                __('%1$s of %2$s images processed', 'beepbeep-ai-alt-text-generator'),
+                                formatDashboardNumber(state.processed),
+                                formatDashboardNumber(state.total)
+                            )))
             );
         }
         if ($completeSubtitle.length) {
@@ -18877,8 +18889,12 @@
                 !hasIssues
                     ? __('ALT text is ready to review.', 'beepbeep-ai-alt-text-generator')
                     : (isFailure
-                        ? (getBulkProgressOnlySkippedMessage(state) ? '' : __('No images could be processed. Please review the log and try again.', 'beepbeep-ai-alt-text-generator'))
-                        : __('Successful ALT text is ready to review. Unprocessed images can be retried.', 'beepbeep-ai-alt-text-generator'))
+                        ? (getBulkProgressOnlySkippedMessage(state) ? '' : (providerUnavailable
+                            ? getProviderUnavailableBody()
+                            : __('No images could be processed. Please review the log and try again.', 'beepbeep-ai-alt-text-generator')))
+                        : (providerUnavailable
+                            ? getProviderUnavailablePartialMessage()
+                            : __('Successful ALT text is ready to review. Unprocessed images can be retried.', 'beepbeep-ai-alt-text-generator')))
             );
         }
 
@@ -18899,6 +18915,15 @@
                 .prop('hidden', false);
         }
 
+        if (providerUnavailable && isFailure) {
+            // Offer close only: no "Continue optimising" (re-runs generation) and
+            // no "Continue reviewing" on a run that produced nothing usable to review.
+            ctaConfig = {
+                primary: getBulkProgressDismissSecondaryCta(),
+                secondary: null
+            };
+        }
+
         $primaryAction = $complete.find('[data-bbai-bulk-progress-primary]');
         applyActionButton($primaryAction, ctaConfig.primary || null, '[data-bbai-bulk-progress-primary]');
 
@@ -18907,10 +18932,12 @@
 
         if ($supportingLine.length) {
             $supportingLine.empty();
-            if (presentation && presentation.supportingLine) {
+            if (providerUnavailable && hasIssues) {
+                $supportingLine.prop('hidden', true);
+            } else if (presentation && presentation.supportingLine) {
                 $supportingLine.append(document.createTextNode(presentation.supportingLine));
             }
-            if (presentation && presentation.automationCta) {
+            if (presentation && presentation.automationCta && !(providerUnavailable && hasIssues)) {
                 if (presentation.supportingLine) {
                     $supportingLine.append(document.createTextNode(' '));
                 }
@@ -18920,7 +18947,11 @@
                     '</button>'
                 );
             }
-            $supportingLine.prop('hidden', !(presentation && (presentation.supportingLine || presentation.automationCta)));
+            if (providerUnavailable && hasIssues) {
+                $supportingLine.prop('hidden', true);
+            } else {
+                $supportingLine.prop('hidden', !(presentation && (presentation.supportingLine || presentation.automationCta)));
+            }
         }
 
         trackBulkProgressQuotaCtaShown($modal, state, ctaConfig);
@@ -19239,7 +19270,8 @@
         if (source === 'fix-all-issues') {
             setBulkProgressHelperText(getBulkOptimizationProcessingLabel(normalized.length));
         }
-        logBulkProgressSuccess(intro);
+        // Start-of-run note: neutral "processing" tone, no success tick (4.6.148).
+        appendBulkProgressLogEntry($modal, 'processing', intro, { dedupe: true });
 
         // Sync global job state
         if (window.bbaiJobState) {
@@ -19358,6 +19390,7 @@
         var quotaLimitTracked = false;
         var partialQuotaTracked = false;
         var progressSeenTracked = false;
+        var providerStopped = false;
 
         function clearStalledWatch() {
             var t = $modal.data('bbaiBulkStallTimer');
@@ -19463,6 +19496,7 @@
 
         function processNext() {
             if (!queue.length && active === 0) {
+                $modal.data('bbaiBulkProviderStopped', providerStopped);
                 finalizeInlineGeneration(successes, failures, skipped, quotaError);
                 return;
             }
@@ -19564,6 +19598,13 @@
                     }
 
                     failures++;
+                    if (isProviderUnavailableResult(error)) {
+                        // Backend/provider-side 5xx: stop the batch here so the
+                        // remaining images are not sent (one request per batch).
+                        providerStopped = true;
+                        skipped += queue.length;
+                        queue = [];
+                    }
                     if (!progressSeenTracked) {
                         progressSeenTracked = true;
                         clearStalledWatch();
@@ -19574,8 +19615,14 @@
                     }
                     var mappedError = mapGenerationErrorToUi(error);
                     var state = syncState();
-                    var message = sprintf(__('Image #%d: %s', 'beepbeep-ai-alt-text-generator'), id, mappedError.rowMessage);
-                    logBulkProgressError(message);
+                    var message = isProviderUnavailableResult(error)
+                        ? getProviderUnavailableTitle()
+                        : sprintf(__('Image #%d: %s', 'beepbeep-ai-alt-text-generator'), id, mappedError.rowMessage);
+                    if (isProviderUnavailableResult(error)) {
+                        appendBulkProgressLogEntry($modal, 'error', message, { dedupe: true });
+                    } else {
+                        logBulkProgressError(message);
+                    }
                     updateBulkProgress(state.current, state.total);
                     if (window.bbaiJobState) {
                         window.bbaiJobState.tick({ success: false, title: message });
@@ -19594,6 +19641,7 @@
                     active--;
                     if (blockedByQuota) {
                         if (active === 0) {
+                            $modal.data('bbaiBulkProviderStopped', providerStopped);
                             finalizeInlineGeneration(successes, failures, skipped, quotaError);
                         }
                         return;
@@ -19630,12 +19678,16 @@
         // - append final log rows
         // - progress to 100%
         // - set complete mode + title/buttons
+        // Provider-side stop: the calm Marketing title, not "finished with errors".
+        var providerStoppedRun = failures > 0 && !quotaError && !!$modal.data('bbaiBulkProviderStopped');
         appendBulkProgressLogEntry(
             $modal,
             quotaError || failures > 0 ? 'error' : 'success',
-            quotaError || failures > 0
-                ? __('Generation finished with errors', 'beepbeep-ai-alt-text-generator')
-                : __('Generation complete', 'beepbeep-ai-alt-text-generator'),
+            providerStoppedRun
+                ? getProviderUnavailableTitle()
+                : (quotaError || failures > 0
+                    ? __('Generation finished with errors', 'beepbeep-ai-alt-text-generator')
+                    : __('Generation complete', 'beepbeep-ai-alt-text-generator')),
             { dedupe: true }
         );
 
@@ -19647,7 +19699,8 @@
             quotaError: quotaError || null,
             complete: true,
             activeTitle: __('Generation complete', 'beepbeep-ai-alt-text-generator'),
-            trialExhaustedAfter: !!prior.trialExhaustedAfter
+            trialExhaustedAfter: !!prior.trialExhaustedAfter,
+            providerUnavailable: !quotaError && !!$modal.data('bbaiBulkProviderStopped')
         });
         var total = state.total;
         var source = $modal.length ? String($modal.data('source') || 'generate-missing') : 'generate-missing';
@@ -19689,7 +19742,8 @@
                 isDailyLimit: !!finishedDailyLimit,
                 successes: successes,
                 failures: failures,
-                skipped: skipped
+                skipped: skipped,
+                providerUnavailable: !quotaError && !!$modal.data('bbaiBulkProviderStopped')
             });
         }
 
@@ -20081,6 +20135,56 @@
         return '';
     }
 
+    /**
+     * 4.6.148: backend/provider-side failure (HTTP 5xx, e.g. 503 provider_rate_limited).
+     * The backend releases the reservation on this path. Never true for the
+     * user's own quota / limit errors (402, 429, quota codes).
+     */
+    function isProviderUnavailableResult(row) {
+        if (!row || typeof row !== 'object') {
+            return false;
+        }
+        if (row.provider_unavailable === true || row.provider_unavailable === 1 || row.provider_unavailable === '1') {
+            return true;
+        }
+        var code = String(row.code || '').toLowerCase();
+        if (['limit_reached', 'quota_exhausted', 'daily_quota_exceeded', 'daily_limit_reached', 'bbai_trial_exhausted', 'quota_check_mismatch', 'insufficient_credits'].indexOf(code) !== -1) {
+            return false;
+        }
+        var status = parseInt(row.status_code, 10);
+        if (status === 402 || status === 429) {
+            return false;
+        }
+        if (status >= 500 && status <= 599) {
+            return true;
+        }
+        var codes = [row.backend_code, row.backend_error_code];
+        for (var i = 0; i < codes.length; i++) {
+            var b = String(codes[i] || '').toLowerCase();
+            if (b === 'upstream_rate_limited' || b.indexOf('provider_') === 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Completion of a batch stopped by a backend/provider-side 5xx (not quota). */
+    function isProviderUnavailableCompletion(state) {
+        return !!(state && state.providerUnavailable && !state.quotaBlocked);
+    }
+
+    function getProviderUnavailableTitle() {
+        return __('Alt text couldn\'t be generated right now', 'beepbeep-ai-alt-text-generator');
+    }
+
+    function getProviderUnavailableBody() {
+        return __('This is a problem on our side, not your site. No tries or credits were used. Please try again later.', 'beepbeep-ai-alt-text-generator');
+    }
+
+    function getProviderUnavailablePartialMessage() {
+        return __('Some images couldn\'t be done right now. No credits were used for them. Please try them again later.', 'beepbeep-ai-alt-text-generator');
+    }
+
     function generateAltTextForId(id) {
         return new Promise(function(resolve, reject) {
             var inlineGenerateRequest = window.BBAIAltLibraryApi && typeof window.BBAIAltLibraryApi.buildInlineGenerateRequest === 'function'
@@ -20198,7 +20302,8 @@
                                     code: (first && first.code) ? first.code : 'generation_failed',
                                     remaining: first && first.remaining !== undefined ? first.remaining : null,
                                     retry_after: first && first.retry_after !== undefined ? first.retry_after : null,
-                                    usage: first && first.usage ? first.usage : null
+                                    usage: first && first.usage ? first.usage : null,
+                                    provider_unavailable: isProviderUnavailableResult(first)
                                 });
                                 return;
                             }
@@ -20351,7 +20456,10 @@
                     code: errorCode,
                     remaining: errorRemaining,
                     retry_after: retryAfter,
-                    usage: errorUsage
+                    usage: errorUsage,
+                    provider_unavailable: isProviderUnavailableResult(normalizedError) ||
+                        isProviderUnavailableResult(xhr && xhr.responseJSON && xhr.responseJSON.data ? xhr.responseJSON.data : null) ||
+                        !!(xhr && xhr.status >= 500 && xhr.status <= 599 && !(xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.code && isLimitReachedError({ code: xhr.responseJSON.data.code })))
                 });
             });
         });
@@ -20524,6 +20632,7 @@
         $modal.removeData('bbaiBulkCompleteAnimationKey');
         $modal.removeData('bbaiBulkLastCompletedForLiveFeed');
         $modal.removeData('bbaiBulkLastProcessingForLiveFeed');
+        $modal.removeData('bbaiBulkProviderStopped');
         resetBulkProgressLog($modal);
 
         // Update initial state
@@ -20544,7 +20653,8 @@
         });
 
         // Ensure the live feed is never empty on first paint.
-        appendBulkProgressLogEntry($modal, 'success', __('Image list ready', 'beepbeep-ai-alt-text-generator'), { dedupe: true });
+        // Start-of-run note: neutral "processing" tone, no success tick (4.6.148).
+        appendBulkProgressLogEntry($modal, 'processing', __('Image list ready', 'beepbeep-ai-alt-text-generator'), { dedupe: true });
         if (state.total > 0) {
             appendBulkProgressLogEntry(
                 $modal,
@@ -20873,8 +20983,11 @@
             ? Math.max(percentage, 8)
             : percentage;
 
-        if (completed > lastCompleted) {
-            for (var i = lastCompleted + 1; i <= completed; i++) {
+        // Live feed ticks only for real successes. `completed` also counts failed
+        // and skipped slots, which used to show "Image N processed" with a tick.
+        var succeededForLiveFeed = Math.min(completed, Math.max(0, parseInt(displayState.processed, 10) || 0));
+        if (succeededForLiveFeed > lastCompleted) {
+            for (var i = lastCompleted + 1; i <= succeededForLiveFeed; i++) {
                 appendBulkProgressLogEntry(
                     $modal,
                     'success',
@@ -20882,7 +20995,7 @@
                     { dedupe: true }
                 );
             }
-            $modal.data('bbaiBulkLastCompletedForLiveFeed', completed);
+            $modal.data('bbaiBulkLastCompletedForLiveFeed', succeededForLiveFeed);
         }
 
         if (

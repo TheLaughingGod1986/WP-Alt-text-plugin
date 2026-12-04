@@ -71,7 +71,6 @@ class BBAI_Email_Lifecycle {
 				}
 				break;
 
-			case 'quota_exhausted_state_shown':
 			case 'quota_blocked':
 				self::queue( 'nearly_out_of_credits', $user_id, [ 'trigger_event' => $event ], 30 * MINUTE_IN_SECONDS );
 				break;

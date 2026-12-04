@@ -43,8 +43,10 @@ $bbai_gt_exhausted = ! empty( $bbai_gt_src['exhausted'] ) || $bbai_gt_remaining 
 // so point the guest at uploading an image instead of a signup-only wall.
 // Create Free Account stays as the secondary action. Two states: an empty
 // Media Library, or images that all have alt text already.
+// Site Health headline: an empty Media Library is not "coverage".
 $bbai_guest_nothing_missing      = $bbai_state_missing_count <= 0 && ! $bbai_gt_exhausted && $bbai_gt_remaining > 0;
 $bbai_guest_no_images            = $bbai_guest_nothing_missing && $bbai_state_total_images <= 0 && ( $bbai_state_optimized_count + $bbai_state_weak_count ) <= 0;
+$bbai_hero_no_images             = $bbai_state_total_images <= 0 && ( $bbai_state_optimized_count + $bbai_state_weak_count ) <= 0 && $bbai_state_missing_count <= 0;
 $bbai_guest_nothing_missing_body = $bbai_guest_no_images
 	? __( 'Upload a few images, then click Generate to see your alt text. No account needed for your first results.', 'beepbeep-ai-alt-text-generator' )
 	: __( 'Every image here already has alt text. Upload an image, then click Generate.', 'beepbeep-ai-alt-text-generator' );
@@ -330,7 +332,9 @@ $bbai_left_helper_meta = isset( $bbai_left_helper_meta ) ? (string) $bbai_left_h
 							_n( 'You’re almost there. Only %s image still needs ALT text.', 'You’re almost there. Only %s images still need ALT text.', $bbai_state_missing_count, 'beepbeep-ai-alt-text-generator' ),
 							number_format_i18n( $bbai_state_missing_count )
 						)
-						: __( 'Your scanned images have ALT text coverage.', 'beepbeep-ai-alt-text-generator' )
+						: ( $bbai_hero_no_images
+							? __( 'No images in your media library yet. Upload some, then click Generate.', 'beepbeep-ai-alt-text-generator' )
+							: __( 'Your scanned images have ALT text coverage.', 'beepbeep-ai-alt-text-generator' ) )
 				);
 				?>
 			</p>

@@ -229,6 +229,7 @@
         var finalFailures = opts.failures !== undefined ? Math.max(0, parseInt(opts.failures, 10) || 0) : state.failures;
         update({
             running: false,
+            providerUnavailable: !!opts.providerUnavailable,
             successes: finalSuccesses,
             failures: finalFailures,
             skipped: opts.skipped !== undefined ? Math.max(0, parseInt(opts.skipped, 10) || 0) : state.skipped,
