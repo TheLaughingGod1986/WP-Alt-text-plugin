@@ -792,7 +792,12 @@ class API_Client_V2 {
 				)
 			);
 			$error_message_str = is_string( $error_message ) ? $error_message : '';
-			if ( $error_message_str && strpos( $error_message_str, 'timeout' ) !== false ) {
+			$error_code_str    = is_string( $response->get_error_code() ) ? (string) $response->get_error_code() : '';
+			$error_message_lc  = strtolower( $error_message_str );
+			// Real cURL/WP_HTTP timeouts say "timed out" (cURL 28), not "timeout".
+			$is_http_timeout   = ( false !== strpos( $error_message_lc, 'timeout' ) || false !== strpos( $error_message_lc, 'timed out' ) )
+				|| ( 'http_request_failed' === $error_code_str && false !== strpos( $error_message_lc, 'curl error 28' ) );
+			if ( $error_message_str && $is_http_timeout ) {
 				// Provide more specific message for generation timeouts
 				$endpoint_str         = is_string( $endpoint ) ? $endpoint : '';
 				$is_generate_endpoint = $endpoint_str && ( ( strpos( $endpoint_str, '/generate' ) !== false ) || ( strpos( $endpoint_str, 'generate' ) !== false ) ) && strpos( $endpoint_str, '/api/' ) === false;

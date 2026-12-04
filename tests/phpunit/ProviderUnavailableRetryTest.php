@@ -15,12 +15,22 @@ use PHPUnit\Framework\TestCase;
 final class ProviderUnavailableRetryTest extends TestCase {
 	private API_Client_V2 $api;
 
+	private $saved_options;
+
 	protected function setUp(): void {
+		$this->saved_options = $GLOBALS['bbai_test_options'] ?? array();
+		// Avoid Site_Fingerprint::generate() reading $wpdb->prefix in this harness.
+		$GLOBALS['bbai_test_options']['beepbeepai_site_fingerprint'] = 'test-fingerprint';
 		$reflection = new ReflectionClass( API_Client_V2::class );
 		$this->api  = $reflection->newInstanceWithoutConstructor();
 		$reflection->getProperty( 'api_url' )->setValue( $this->api, 'https://example.test/' );
 		$GLOBALS['bbai_test_http_calls']    = 0;
 		$GLOBALS['bbai_test_http_response'] = null;
+	}
+
+	protected function tearDown(): void {
+		$GLOBALS['bbai_test_options'] = $this->saved_options;
+		unset( $GLOBALS['bbai_test_http_response'], $GLOBALS['bbai_test_http_calls'] );
 	}
 
 	private function call_with_retry( string $endpoint ) {
@@ -61,10 +71,14 @@ final class ProviderUnavailableRetryTest extends TestCase {
 	}
 
 	public function test_transient_network_error_is_retried_once_for_generation(): void {
-		$GLOBALS['bbai_test_http_response'] = new WP_Error( 'http_request_failed', 'Operation timeout' );
+		$GLOBALS['bbai_test_http_response'] = new WP_Error(
+			'http_request_failed',
+			'cURL error 28: Operation timed out after 30001 milliseconds with 0 bytes received'
+		);
 		$error = $this->call_with_retry( 'api/alt-text' );
 		$this->assertTrue( is_wp_error( $error ) );
 		$this->assertSame( 2, $GLOBALS['bbai_test_http_calls'] );
+		$this->assertSame( 'api_timeout', $error->get_error_code() );
 		$this->assertFalse( API_Client_V2::is_provider_side_generation_error( $error ) );
 	}
 

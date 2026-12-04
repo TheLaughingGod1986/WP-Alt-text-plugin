@@ -19391,6 +19391,7 @@
         var partialQuotaTracked = false;
         var progressSeenTracked = false;
         var providerStopped = false;
+        var nonProviderFailures = 0;
 
         function clearStalledWatch() {
             var t = $modal.data('bbaiBulkStallTimer');
@@ -19497,6 +19498,7 @@
         function processNext() {
             if (!queue.length && active === 0) {
                 $modal.data('bbaiBulkProviderStopped', providerStopped);
+                $modal.data('bbaiBulkNonProviderFailures', nonProviderFailures);
                 finalizeInlineGeneration(successes, failures, skipped, quotaError);
                 return;
             }
@@ -19604,6 +19606,8 @@
                         providerStopped = true;
                         skipped += queue.length;
                         queue = [];
+                    } else {
+                        nonProviderFailures++;
                     }
                     if (!progressSeenTracked) {
                         progressSeenTracked = true;
@@ -19615,10 +19619,16 @@
                     }
                     var mappedError = mapGenerationErrorToUi(error);
                     var state = syncState();
-                    var message = isProviderUnavailableResult(error)
-                        ? getProviderUnavailableTitle()
-                        : sprintf(__('Image #%d: %s', 'beepbeep-ai-alt-text-generator'), id, mappedError.rowMessage);
-                    if (isProviderUnavailableResult(error)) {
+                    var message;
+                    if (isProviderUnavailableResult(error) && nonProviderFailures === 0) {
+                        message = getProviderUnavailableTitle();
+                    } else if (isProviderUnavailableResult(error)) {
+                        // Mixed run: do not use the "no tries or credits" sentence.
+                        message = sprintf(__('Image #%d: %s', 'beepbeep-ai-alt-text-generator'), id, __('Generation failed', 'beepbeep-ai-alt-text-generator'));
+                    } else {
+                        message = sprintf(__('Image #%d: %s', 'beepbeep-ai-alt-text-generator'), id, mappedError.rowMessage);
+                    }
+                    if (isProviderUnavailableResult(error) && nonProviderFailures === 0) {
                         appendBulkProgressLogEntry($modal, 'error', message, { dedupe: true });
                     } else {
                         logBulkProgressError(message);
@@ -19642,6 +19652,7 @@
                     if (blockedByQuota) {
                         if (active === 0) {
                             $modal.data('bbaiBulkProviderStopped', providerStopped);
+                            $modal.data('bbaiBulkNonProviderFailures', nonProviderFailures);
                             finalizeInlineGeneration(successes, failures, skipped, quotaError);
                         }
                         return;
@@ -19679,7 +19690,13 @@
         // - progress to 100%
         // - set complete mode + title/buttons
         // Provider-side stop: the calm Marketing title, not "finished with errors".
-        var providerStoppedRun = failures > 0 && !quotaError && !!$modal.data('bbaiBulkProviderStopped');
+        // Only when every failure in the run was a provider/5xx failure.
+        var providerStoppedRun = isProviderUnavailableRun(
+            failures,
+            quotaError,
+            $modal.data('bbaiBulkProviderStopped'),
+            $modal.data('bbaiBulkNonProviderFailures')
+        );
         appendBulkProgressLogEntry(
             $modal,
             quotaError || failures > 0 ? 'error' : 'success',
@@ -19700,7 +19717,7 @@
             complete: true,
             activeTitle: __('Generation complete', 'beepbeep-ai-alt-text-generator'),
             trialExhaustedAfter: !!prior.trialExhaustedAfter,
-            providerUnavailable: !quotaError && !!$modal.data('bbaiBulkProviderStopped')
+            providerUnavailable: providerStoppedRun
         });
         var total = state.total;
         var source = $modal.length ? String($modal.data('source') || 'generate-missing') : 'generate-missing';
@@ -19743,7 +19760,7 @@
                 successes: successes,
                 failures: failures,
                 skipped: skipped,
-                providerUnavailable: !quotaError && !!$modal.data('bbaiBulkProviderStopped')
+                providerUnavailable: providerStoppedRun
             });
         }
 
@@ -20166,6 +20183,17 @@
             }
         }
         return false;
+    }
+
+
+    /**
+     * 4.6.148: the calm provider screen, the provider log row and the
+     * "no tries or credits were used" sentence are used only when every
+     * failure in the run was a backend/provider-side 5xx. A mixed run
+     * (for example 401 then 503) keeps the 4.6.147 handling.
+     */
+    function isProviderUnavailableRun(failures, quotaError, providerStopped, nonProviderFailures) {
+        return !!providerStopped && !quotaError && (parseInt(failures, 10) || 0) > 0 && (parseInt(nonProviderFailures, 10) || 0) === 0;
     }
 
     /** Completion of a batch stopped by a backend/provider-side 5xx (not quota). */
@@ -20633,6 +20661,7 @@
         $modal.removeData('bbaiBulkLastCompletedForLiveFeed');
         $modal.removeData('bbaiBulkLastProcessingForLiveFeed');
         $modal.removeData('bbaiBulkProviderStopped');
+        $modal.removeData('bbaiBulkNonProviderFailures');
         resetBulkProgressLog($modal);
 
         // Update initial state

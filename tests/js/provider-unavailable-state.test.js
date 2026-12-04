@@ -76,3 +76,147 @@ describe('4.6.148 copy', () => {
         expect(read('CHANGELOG.md')).toContain(line);
     });
 });
+
+
+function extractFunction(src, name) {
+    const start = src.indexOf('function ' + name + '(');
+    if (start < 0) {
+        throw new Error('missing function ' + name);
+    }
+    const brace = src.indexOf('{', start);
+    let depth = 0;
+    for (let i = brace; i < src.length; i++) {
+        if (src[i] === '{') depth++;
+        else if (src[i] === '}') {
+            depth--;
+            if (depth === 0) {
+                return src.slice(start, i + 1);
+            }
+        }
+    }
+    throw new Error('unclosed function ' + name);
+}
+
+function loadProviderHelpers() {
+    const src = read('assets/js/bbai-admin.js');
+    const isProviderUnavailableResult = new Function(
+        'return ' + extractFunction(src, 'isProviderUnavailableResult')
+    )();
+    const isProviderUnavailableRun = new Function(
+        'return ' + extractFunction(src, 'isProviderUnavailableRun')
+    )();
+    return { isProviderUnavailableResult, isProviderUnavailableRun };
+}
+
+/**
+ * Model of the inline-generate queue catch: still stop after the first
+ * provider/5xx error, but the provider screen is used only when every
+ * recorded failure was provider-side.
+ */
+function simulateInlineQueue(outcomes, helpers) {
+    const { isProviderUnavailableResult, isProviderUnavailableRun } = helpers;
+    const queue = outcomes.slice();
+    let successes = 0;
+    let failures = 0;
+    let skipped = 0;
+    let providerStopped = false;
+    let nonProviderFailures = 0;
+    const requests = [];
+    const log = [];
+    while (queue.length) {
+        const item = queue.shift();
+        requests.push(item);
+        if (item.kind === 'success') {
+            successes++;
+            continue;
+        }
+        const error = item.error;
+        failures++;
+        if (isProviderUnavailableResult(error)) {
+            providerStopped = true;
+            skipped += queue.length;
+            queue.length = 0;
+        } else {
+            nonProviderFailures++;
+        }
+        const useProviderLog = isProviderUnavailableResult(error) && nonProviderFailures === 0;
+        log.push(useProviderLog ? 'provider-title' : 'image-error');
+    }
+    const showProviderScreen = isProviderUnavailableRun(failures, false, providerStopped, nonProviderFailures);
+    return {
+        successes,
+        failures,
+        skipped,
+        requests: requests.length,
+        providerStopped,
+        nonProviderFailures,
+        showProviderScreen,
+        usePartialProviderCopy: showProviderScreen && successes > 0,
+        log
+    };
+}
+
+describe('4.6.148 mixed-batch provider screen', () => {
+    const helpers = loadProviderHelpers();
+    const err401 = { status_code: 401, code: 'auth_required', message: 'Authentication required. Please log in to continue.' };
+    const err503 = { status_code: 503, provider_unavailable: true, backend_error_code: 'provider_rate_limited' };
+
+    test('401 then 503 keeps the 4.6.147 Generation failed handling', () => {
+        const run = simulateInlineQueue(
+            [{ kind: 'fail', error: err401 }, { kind: 'fail', error: err503 }, { kind: 'success' }],
+            helpers
+        );
+        expect(run.requests).toBe(2);
+        expect(run.failures).toBe(2);
+        expect(run.successes).toBe(0);
+        expect(run.skipped).toBe(1);
+        expect(run.providerStopped).toBe(true);
+        expect(run.nonProviderFailures).toBe(1);
+        expect(run.showProviderScreen).toBe(false);
+        expect(run.usePartialProviderCopy).toBe(false);
+        expect(run.log).toEqual(['image-error', 'image-error']);
+    });
+
+    test('503 then a stop shows the provider screen and does not send the rest', () => {
+        const run = simulateInlineQueue(
+            [{ kind: 'fail', error: err503 }, { kind: 'fail', error: err401 }, { kind: 'success' }],
+            helpers
+        );
+        expect(run.requests).toBe(1);
+        expect(run.failures).toBe(1);
+        expect(run.skipped).toBe(2);
+        expect(run.providerStopped).toBe(true);
+        expect(run.nonProviderFailures).toBe(0);
+        expect(run.showProviderScreen).toBe(true);
+        expect(run.log).toEqual(['provider-title']);
+    });
+
+    test('success then 401 then 503 is reachable and keeps old partial handling', () => {
+        const run = simulateInlineQueue(
+            [{ kind: 'success' }, { kind: 'fail', error: err401 }, { kind: 'fail', error: err503 }, { kind: 'success' }],
+            helpers
+        );
+        expect(run.requests).toBe(3);
+        expect(run.successes).toBe(1);
+        expect(run.failures).toBe(2);
+        expect(run.skipped).toBe(1);
+        expect(run.providerStopped).toBe(true);
+        expect(run.nonProviderFailures).toBe(1);
+        expect(run.showProviderScreen).toBe(false);
+        expect(run.usePartialProviderCopy).toBe(false);
+        expect(run.log).toEqual(['image-error', 'image-error']);
+    });
+
+    test('success then 503 uses the partial provider copy', () => {
+        const run = simulateInlineQueue(
+            [{ kind: 'success' }, { kind: 'fail', error: err503 }, { kind: 'success' }],
+            helpers
+        );
+        expect(run.requests).toBe(2);
+        expect(run.successes).toBe(1);
+        expect(run.failures).toBe(1);
+        expect(run.showProviderScreen).toBe(true);
+        expect(run.usePartialProviderCopy).toBe(true);
+        expect(run.log).toEqual(['provider-title']);
+    });
+});
