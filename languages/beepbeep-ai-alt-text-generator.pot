@@ -4232,7 +4232,7 @@ msgid "Your plan allows up to 5 generations a day, out of your 25 credits each m
 msgstr ""
 
 #: assets/js/bbai-admin.js
-msgid "That's your daily limit of 5 generations. You still have %d of your monthly credits left — they become available again tomorrow, or upgrade to continue now."
+msgid "That's your daily limit of 5 generations. You still have %d of your monthly credits left. They become available again tomorrow, or upgrade to continue now."
 msgstr ""
 
 #: assets/js/bbai-admin.js

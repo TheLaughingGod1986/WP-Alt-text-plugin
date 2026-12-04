@@ -3624,7 +3624,7 @@
             ? (
                 monthlyRemainingNow !== null && monthlyRemainingNow > 0
                     ? sprintf(
-                        __("That's your daily limit of 5 generations. You still have %d of your monthly credits left — they become available again tomorrow, or upgrade to continue now.", 'beepbeep-ai-alt-text-generator'),
+                        __("That's your daily limit of 5 generations. You still have %d of your monthly credits left. They become available again tomorrow, or upgrade to continue now.", 'beepbeep-ai-alt-text-generator'),
                         monthlyRemainingNow
                     )
                     : __('Your daily allowance refreshes automatically tomorrow. Upgrade to continue generating before it refreshes.', 'beepbeep-ai-alt-text-generator')
@@ -8044,7 +8044,7 @@
                         window.bbaiCelebrations.showConfetti();
                     }
 	                    if (window.bbaiPushToast && typeof window.bbaiPushToast === 'function') {
-	                        window.bbaiPushToast('success', sprintf(_n('Successfully queued %d image for processing!', 'Successfully queued %d images for processing!', queued, 'beepbeep-ai-alt-text-generator'), queued), { duration: 5000 });
+	                        window.bbaiPushToast('success', sprintf(_n('Queued %d image.', 'Queued %d images.', queued, 'beepbeep-ai-alt-text-generator'), queued), { duration: 5000 });
 	                    }
 
                     // Dispatch custom event for celebrations
@@ -8422,7 +8422,7 @@
                                     'success',
                                     isWeakOnlyRun
                                         ? sprintf(_n('Successfully queued %d weak ALT improvement!', 'Successfully queued %d weak ALT improvements!', queued, 'beepbeep-ai-alt-text-generator'), queued)
-                                        : sprintf(_n('Successfully queued %d image for regeneration!', 'Successfully queued %d images for regeneration!', queued, 'beepbeep-ai-alt-text-generator'), queued),
+                                        : sprintf(_n('Queued %d image for regeneration.', 'Queued %d images for regeneration.', queued, 'beepbeep-ai-alt-text-generator'), queued),
                                     { duration: 5000 }
                                 );
 		                    }
@@ -18746,7 +18746,7 @@
                         ? getProviderUnavailableTitle()
                         : __('Generation failed', 'beepbeep-ai-alt-text-generator')))
                     : (outcome === 'partial'
-                        ? __('Completed with issues', 'beepbeep-ai-alt-text-generator')
+                        ? __('Some images still need alt text', 'beepbeep-ai-alt-text-generator')
                         : buildBulkProgressHeaderTitle(state))
             );
         }
