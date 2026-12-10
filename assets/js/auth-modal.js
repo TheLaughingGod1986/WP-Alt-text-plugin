@@ -191,7 +191,7 @@ class BbAIAuthModal {
                     ? '+' + coverageLift + ' percentage points'
                     : 'More accessible';
             }
-            if (registerButton) registerButton.textContent = 'Create Free Account — Get 25 Monthly';
+            if (registerButton) registerButton.textContent = 'Create free account';
             if (footer) footer.textContent = 'Create a free account to keep generating. No credit card needed.';
             return;
         }

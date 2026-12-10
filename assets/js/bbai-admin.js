@@ -7045,8 +7045,8 @@
             setText(
                 '[data-bbai-guest-trial-body]',
                 missing > 0
-                    ? sprintf(__('Create your free account to finish your remaining images and unlock %s free generations every month for life. No credit card needed.', 'beepbeep-ai-alt-text-generator'), formatDashboardNumber(monthlyFree))
-                    : sprintf(__('Create your free account now to keep generating ALT text with %s free generations every month for life. No credit card needed.', 'beepbeep-ai-alt-text-generator'), formatDashboardNumber(monthlyFree))
+                    ? __('Create a free account to finish your remaining images. No credit card needed.', 'beepbeep-ai-alt-text-generator')
+                    : __('Create a free account to keep generating. No credit card needed.', 'beepbeep-ai-alt-text-generator')
             );
             setText(
                 '[data-bbai-guest-trial-remaining-line]',
@@ -7065,13 +7065,13 @@
             }
             setText(
                 '[data-bbai-guest-trial-promise]',
-                sprintf(__('%s free generations every month for life · No credit card needed', 'beepbeep-ai-alt-text-generator'), formatDashboardNumber(monthlyFree))
+                __('Free to try. No credit card needed.', 'beepbeep-ai-alt-text-generator')
             );
         } else {
             setText(
                 '[data-bbai-guest-trial-remaining-line]',
                 remaining === 1
-                    ? sprintf(__('1 free generation left. Create a free account to unlock %s free each month', 'beepbeep-ai-alt-text-generator'), formatDashboardNumber(monthlyFree))
+                    ? __('1 generation left. Create a free account to keep generating.', 'beepbeep-ai-alt-text-generator')
                     : sprintf(__('%1$s free generations left. Create a free account to unlock %2$s free each month', 'beepbeep-ai-alt-text-generator'), formatDashboardNumber(remaining), formatDashboardNumber(monthlyFree))
             );
         }
@@ -18619,7 +18619,7 @@
 
         if (authMode === 'guest_logged_out' && trialExhausted) {
             return {
-                headline: __('You’ve used all 10 free generations', 'beepbeep-ai-alt-text-generator'),
+                headline: __('You’ve used this site’s tries', 'beepbeep-ai-alt-text-generator'),
                 supporting: __('You fixed your first 10 images. Create a free account to review your results and unlock 25 generations per month.', 'beepbeep-ai-alt-text-generator'),
                 primary: { label: __('Create free account', 'beepbeep-ai-alt-text-generator'), action: 'signup' },
                 secondary: { label: __('Log in', 'beepbeep-ai-alt-text-generator'), action: 'login' }

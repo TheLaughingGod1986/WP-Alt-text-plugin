@@ -208,23 +208,7 @@
         var baseMessage = (errorData && errorData.message) || __('You have used all available free credits for this month.', 'beepbeep-ai-alt-text-generator');
         var resetMeta = window.bbaiGetQuotaResetMeta(usage);
         var canManage = window.bbaiCanManageAccount();
-        var resetMessage = __('Your next 25 free credits will be available at the next monthly reset.', 'beepbeep-ai-alt-text-generator');
-
-        if (resetMeta.daysUntilReset !== null) {
-            if (resetMeta.daysUntilReset <= 0) {
-                resetMessage = __('Your next 25 free credits should be available today.', 'beepbeep-ai-alt-text-generator');
-            } else {
-                resetMessage = sprintf(
-                    _n(
-                        'Your next 25 free credits will be available in %d day.',
-                        'Your next 25 free credits will be available in %d days.',
-                        resetMeta.daysUntilReset,
-                        'beepbeep-ai-alt-text-generator'
-                    ),
-                    resetMeta.daysUntilReset
-                );
-            }
-        }
+        var resetMessage = __('Your allowance resets at the start of next month.', 'beepbeep-ai-alt-text-generator');
 
         if (resetMeta.formattedResetDate) {
             resetMessage += ' ' + sprintf(

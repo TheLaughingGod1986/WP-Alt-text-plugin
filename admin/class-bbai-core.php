@@ -8950,7 +8950,7 @@ class Core {
         $url = add_query_arg(['page' => 'bbai', 'bbai_open_auth' => '1', 'bbai_auth_tab' => 'register', 'bbai_auth_context' => 'register_exhausted'], admin_url('admin.php'));
         ?>
         <div class="notice notice-info bbai-trial-exhausted-notice">
-            <p><?php esc_html_e('Your 10 free alt texts are done. Create a free account for 25 a month, no card.', 'beepbeep-ai-alt-text-generator'); ?>
+            <p><?php esc_html_e('You’ve used this site’s tries. Create a free account to keep generating. No credit card needed.', 'beepbeep-ai-alt-text-generator'); ?>
                 <a href="<?php echo esc_url($url); ?>"<?php if (in_array($page, ['bbai', 'bbai-guide'], true)) : ?> data-action="show-auth-modal" data-auth-tab="register" data-bbai-modal-context="register_exhausted"<?php endif; ?>><?php esc_html_e('Create a free account', 'beepbeep-ai-alt-text-generator'); ?></a>
             </p>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">

@@ -4255,6 +4255,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: assets/js/bbai-admin.js:2677
+#: assets/js/admin/config.js:197
 msgid "Your allowance resets at the start of next month."
 msgstr ""
 
@@ -4354,4 +4355,36 @@ msgstr ""
 #: admin/class-bbai-credit-usage-page.php:481
 #, php-format
 msgid "%s/month • Cancel anytime"
+msgstr ""
+
+#: assets/js/bbai-admin.js:7049
+#: admin/partials/dashboard-hero.php:146
+#: admin/partials/dashboard-trial-locked-overlay-card.php:54
+msgid "Create a free account to keep generating. No credit card needed."
+msgstr ""
+
+#: assets/js/bbai-admin.js:7048
+msgid "Create a free account to finish your remaining images. No credit card needed."
+msgstr ""
+
+#: assets/js/bbai-admin.js:7068
+#: admin/partials/dashboard-hero.php:516
+msgid "Free to try. No credit card needed."
+msgstr ""
+
+#: assets/js/bbai-admin.js:7074
+msgid "1 generation left. Create a free account to keep generating."
+msgstr ""
+
+#: assets/js/bbai-admin.js:18622
+msgid "You’ve used this site’s tries"
+msgstr ""
+
+#: admin/class-bbai-core.php:8953
+msgid "You’ve used this site’s tries. Create a free account to keep generating. No credit card needed."
+msgstr ""
+
+#: includes/services/class-logged-in-dashboard-resolver.php:531
+#: admin/partials/dashboard-logged-in-hero.php:1382
+msgid "Your account is ready. Generate your first ALT text."
 msgstr ""
