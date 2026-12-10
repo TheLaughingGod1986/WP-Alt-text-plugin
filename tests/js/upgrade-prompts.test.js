@@ -121,7 +121,19 @@ describe('limit-hit screen copy', () => {
     test('body is the count sentence then the reset sentence, singular and plural', () => {
         const reset = 'Your allowance resets at the start of next month.';
         expect(api.bbaiBuildLimitHitCopy(false, 12).body).toBe('12 images on this site still need alt text. A paid plan covers the rest. ' + reset);
-        expect(api.bbaiBuildLimitHitCopy(true, 1).body).toBe('1 image on this site still needs alt text. A paid plan covers the rest. ' + reset);
+        expect(api.bbaiBuildLimitHitCopy(true, 1).body).toBe('1 image on this site still needs alt text. A paid plan covers the rest.');
+    });
+
+    test('the daily screen never shows the monthly reset sentence', () => {
+        for (const n of [12, 1, 0, null]) {
+            const copy = api.bbaiBuildLimitHitCopy(true, n);
+            expect(copy.body).not.toContain('resets at the start of next month');
+            expect(copy.title).toBe("You've reached today's limit");
+            expect(copy.button).toBe('See plans');
+            expect(copy.note).toBe('Use the same email as your OpptiAI account so your plan connects.');
+        }
+        expect(api.bbaiBuildLimitHitCopy(true, 12).body).toBe('12 images on this site still need alt text. A paid plan covers the rest.');
+        expect(api.bbaiBuildLimitHitCopy(false, 12).body).toContain('Your allowance resets at the start of next month.');
     });
 
     test('an unknown or zero count drops the count sentence and never prints a number', () => {
@@ -355,5 +367,17 @@ describe('dashboard "Upgrade plan" button is a free-only prompt', () => {
     test('carries data-bbai-free-only-prompt only when Autopilot is not available', () => {
         const page = read('admin/partials/dashboard-logged-in-page.php');
         expect(page).toMatch(/bbai-daily-btn--upgrade"<\?php echo \$bbai_daily_can_autopilot \? '' : ' data-bbai-free-only-prompt="1"'; \?>/);
+    });
+});
+
+describe('one upgrade button when credits are used up', () => {
+    test('the older cap button is replaced by "Review ALT text" while the new prompt is showing', () => {
+        const i = admin.indexOf('renderBulkProgressUpgradePrompt($modal, $complete, state, providerUnavailable && hasIssues);');
+        expect(i).toBeGreaterThan(0);
+        const block = admin.slice(i, i + 1400);
+        expect(block).toContain("!$upgradePrompt.prop('hidden')");
+        expect(block).toContain("ctaConfig.primary.action === 'upgrade-at-cap'");
+        expect(block).toContain("applyActionButton($primaryAction, ctaConfig.secondary || null");
+        expect(block).toContain("applyActionButton($secondaryAction, null");
     });
 });

@@ -2674,7 +2674,9 @@
                 missing
             ));
         }
-        parts.push(__('Your allowance resets at the start of next month.', 'beepbeep-ai-alt-text-generator'));
+        if (!isDaily) {
+            parts.push(__('Your allowance resets at the start of next month.', 'beepbeep-ai-alt-text-generator'));
+        }
         return {
             title: isDaily
                 ? __("You've reached today's limit", 'beepbeep-ai-alt-text-generator')
@@ -19251,6 +19253,21 @@
         }
 
         renderBulkProgressUpgradePrompt($modal, $complete, state, providerUnavailable && hasIssues);
+
+        // Credits used up: when the new prompt is showing it already offers the upgrade,
+        // so drop the older cap button ("Upgrade to continue generating") to leave one upgrade button.
+        // "Review ALT text" stays as the remaining action.
+        var $upgradePrompt = $complete.find('[data-bbai-bulk-progress-upgrade-prompt]');
+        if (
+            $upgradePrompt.length &&
+            !$upgradePrompt.prop('hidden') &&
+            ctaConfig &&
+            ctaConfig.primary &&
+            ctaConfig.primary.action === 'upgrade-at-cap'
+        ) {
+            applyActionButton($primaryAction, ctaConfig.secondary || null, '[data-bbai-bulk-progress-primary]');
+            applyActionButton($secondaryAction, null, '[data-bbai-bulk-progress-secondary]');
+        }
 
         trackBulkProgressQuotaCtaShown($modal, state, ctaConfig);
         if (isComplete && !hasIssues && presentation && presentation.capCta) {
