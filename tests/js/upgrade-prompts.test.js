@@ -223,7 +223,11 @@ describe('upgrade intent kept across sign-up', () => {
     test('sign-up skips the onboarding guide while an upgrade intent is pending', () => {
         const auth = read('assets/js/auth-modal.js');
         expect(auth).toMatch(/sessionStorage\.getItem\('bbai_upgrade_intent'\)[\s\S]{0,200}return;[\s\S]{0,80}setItem\('bbai_show_post_signup_onboarding'/);
-        expect(admin).toContain('maybeResumeUpgradeIntent();');
+        // The ready hook must sit in the same IIFE as the function it calls (a ReferenceError otherwise).
+        const iifeEnd = admin.indexOf('\n})(jQuery);');
+        expect(admin.indexOf('maybeResumeUpgradeIntent();')).toBeGreaterThan(-1);
+        expect(admin.indexOf('maybeResumeUpgradeIntent();')).toBeLessThan(iifeEnd);
+        expect(admin.indexOf('function maybeResumeUpgradeIntent')).toBeLessThan(iifeEnd);
         expect(extractFunction(admin, 'maybeResumeUpgradeIntent')).toContain('openUpgradeModalCoalesced');
     });
 
@@ -344,5 +348,12 @@ describe('copy changes from Marketing', () => {
         expect(read('beepbeep-ai-alt-text-generator.php')).toMatch(/define\( 'BEEPBEEP_AI_VERSION', '4\.6\.149' \)/);
         expect(read('readme.txt')).toMatch(/Stable tag: 4\.6\.149/);
         expect(JSON.parse(read('package.json')).version).toBe('4.6.149');
+    });
+});
+
+describe('dashboard "Upgrade plan" button is a free-only prompt', () => {
+    test('carries data-bbai-free-only-prompt only when Autopilot is not available', () => {
+        const page = read('admin/partials/dashboard-logged-in-page.php');
+        expect(page).toMatch(/bbai-daily-btn--upgrade"<\?php echo \$bbai_daily_can_autopilot \? '' : ' data-bbai-free-only-prompt="1"'; \?>/);
     });
 });

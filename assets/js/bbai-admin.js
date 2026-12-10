@@ -24155,6 +24155,11 @@
         });
     });
 
+    // 4.6.149: after sign-up or sign-in from an upgrade click, reopen the plans.
+    $(function() {
+        maybeResumeUpgradeIntent();
+    });
+
 })(jQuery);
 
 /* ==========================================================================
@@ -24459,10 +24464,5 @@
         }, 10000);
 
     }, true /* capture */);
-
-    // 4.6.149: after sign-up or sign-in from an upgrade click, reopen the plans.
-    $(function() {
-        maybeResumeUpgradeIntent();
-    });
 
 })(jQuery);
