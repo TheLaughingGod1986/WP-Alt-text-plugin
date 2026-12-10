@@ -200,6 +200,10 @@ require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-bbai-review-prompt.php';
 \BeepBeepAI\AltTextGenerator\BBAI_Review_Prompt::init();
 require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-bbai-first-run.php';
 \BeepBeepAI\AltTextGenerator\BBAI_First_Run::init();
+// Loaded after BBAI_First_Run so the guest consent card can be checked for
+// ownership of the ask; renders at admin_notices priority 9, before the review ask.
+require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-bbai-usage-analytics-prompt.php';
+\BeepBeepAI\AltTextGenerator\BBAI_Usage_Analytics_Prompt::init();
 require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-bbai-more-from-oppti.php';
 \BeepBeepAI\AltTextGenerator\BBAI_More_From_Oppti::init();
 add_action( 'admin_init', array( '\BeepBeepAI\AltTextGenerator\BBAI_Telemetry', 'flush_queued_lifecycle_events' ), 5 );

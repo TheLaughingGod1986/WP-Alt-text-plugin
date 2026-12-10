@@ -63,6 +63,8 @@ $bbai_options = [
 	'bbai_telemetry_consent_source',
 	'bbai_telemetry_consent_reset_4_6_142',
 	'bbai_telemetry_opt_in_lifecycle_sent',
+	'bbai_analytics_prompt_shown_count',
+	'bbai_analytics_prompt_snoozed_until',
 	'bbai_activation_oppti_plugins',
 ];
 

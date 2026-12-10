@@ -96,6 +96,13 @@ class BBAI_Review_Prompt {
 		if ( get_option( 'bbai_review_already_reviewed', false ) || get_user_meta( $user_id, 'bbai_phase17_review_prompt_dismissed', true ) ) {
 			return false;
 		}
+		// One ask per request. The usage analytics opt-in goes first: consent not
+		// granted is data lost for good, while a review ask only gets stronger as
+		// more value accrues. It caps itself at two impressions, so this delays
+		// the review ask rather than blocking it.
+		if ( class_exists( BBAI_Usage_Analytics_Prompt::class ) && BBAI_Usage_Analytics_Prompt::owns_consent_ask() ) {
+			return false;
+		}
 		return true;
 	}
 
