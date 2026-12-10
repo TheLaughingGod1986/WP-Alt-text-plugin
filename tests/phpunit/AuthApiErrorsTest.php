@@ -65,6 +65,7 @@ function get_bloginfo($key) {
 }
 
 function wp_remote_request($url, $args) {
+	$GLOBALS['bbai_test_http_calls'] = ( $GLOBALS['bbai_test_http_calls'] ?? 0 ) + 1;
 	return $GLOBALS['bbai_test_http_response'];
 }
 

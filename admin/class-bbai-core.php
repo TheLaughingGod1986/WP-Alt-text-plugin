@@ -11442,6 +11442,12 @@ class Core {
                         'remaining' => is_array($error_data) && isset($error_data['remaining']) ? $error_data['remaining'] : null,
                         'retry_after' => is_array($error_data) && isset($error_data['retry_after']) ? $error_data['retry_after'] : null,
                         'usage' => is_array($error_data) && isset($error_data['usage']) && is_array($error_data['usage']) ? $error_data['usage'] : null,
+                        'status_code' => is_array($error_data) && isset($error_data['status_code']) ? (int) $error_data['status_code'] : null,
+                        'backend_code' => is_array($error_data) && isset($error_data['backend_code']) && is_scalar($error_data['backend_code']) ? (string) $error_data['backend_code'] : null,
+                        'backend_error_code' => is_array($error_data) && isset($error_data['backend_error_code']) && is_scalar($error_data['backend_error_code']) ? (string) $error_data['backend_error_code'] : null,
+                        // Backend/provider-side 5xx (e.g. 503 provider_rate_limited). The
+                        // reservation is released server-side, so nothing was used.
+                        'provider_unavailable' => \BeepBeepAI\AltTextGenerator\API_Client_V2::is_provider_side_generation_error( $generation ),
                     ];
                 } else {
                     // Generation succeeded - credits were already logged in generate_and_save()
