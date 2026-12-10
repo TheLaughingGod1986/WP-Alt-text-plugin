@@ -90,12 +90,14 @@ if ($bbai_time_saved_min >= 120) {
 
 $bbai_automation_url  = (string) ($bbai_usage_surface['automationUrl'] ?? '');
 $bbai_upgrade_cta_url = (string) ($bbai_usage_surface['upgradeCtaUrl'] ?? '');
-$bbai_plan_url        = !empty($bbai_upgrade_cta_url) ? $bbai_upgrade_cta_url : 'https://oppti.dev/pricing';
+$bbai_plan_url        = !empty($bbai_upgrade_cta_url)
+    ? $bbai_upgrade_cta_url
+    : \BeepBeepAI\AltTextGenerator\Usage_Tracker::with_pricing_params('https://oppti.dev/pricing', 'usage_page');
 $bbai_usage_billing_portal = class_exists('\BeepBeepAI\AltTextGenerator\Usage_Tracker')
     ? (string) \BeepBeepAI\AltTextGenerator\Usage_Tracker::get_billing_portal_url()
     : '';
 $bbai_usage_upgrade_url = class_exists('\BeepBeepAI\AltTextGenerator\Usage_Tracker')
-    ? (string) \BeepBeepAI\AltTextGenerator\Usage_Tracker::get_upgrade_url()
+    ? (string) \BeepBeepAI\AltTextGenerator\Usage_Tracker::get_upgrade_url('usage_page')
     : '';
 
 $bbai_usage_insights = isset($usage_insights) && is_array($usage_insights) ? $usage_insights : [];

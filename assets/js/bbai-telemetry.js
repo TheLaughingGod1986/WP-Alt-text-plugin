@@ -111,6 +111,10 @@
         support_clicked: true,
         documentation_opened: true,
         upgrade_clicked: true,
+        // 4.6.149 upgrade funnel (surface name only; consent-gated like the rest).
+        upgrade_prompt_shown: true,
+        checkout_returned: true,
+        plan_active_confirmed: true,
         checkout_started: true,
         // Checkout funnel diagnostics (alt-checkout-single-click).
         checkout_clicked: true,

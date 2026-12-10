@@ -2355,6 +2355,7 @@
             '  <h2 id="bbai-locked-upgrade-title" class="bbai-locked-upgrade-modal__title">' + escapeHtml(__('Monthly credits used up', 'beepbeep-ai-alt-text-generator')) + '</h2>' +
             '  <p id="bbai-locked-upgrade-body" class="bbai-locked-upgrade-modal__body"></p>' +
             '  <p class="bbai-locked-upgrade-modal__body">' + escapeHtml(__('Upgrade to Growth for 1,000/month, bulk processing, priority queue, multilingual support.', 'beepbeep-ai-alt-text-generator')) + '</p>' +
+            '  <p class="bbai-locked-upgrade-modal__body" data-bbai-same-email-note>' + escapeHtml(bbaiGetSameEmailNote()) + '</p>' +
             '  <div class="bbai-locked-upgrade-modal__actions">' +
             '    <a href="#" target="_blank" rel="noopener noreferrer" class="bbai-btn bbai-btn-primary bbai-locked-upgrade-modal__primary" data-bbai-locked-modal-upgrade="1">' + escapeHtml(__('Upgrade to Growth', 'beepbeep-ai-alt-text-generator')) + '</a>' +
             '    <button type="button" class="bbai-btn bbai-btn-secondary" data-bbai-locked-modal-close="1">' + escapeHtml(__('Close', 'beepbeep-ai-alt-text-generator')) + '</button>' +
@@ -2408,6 +2409,7 @@
             var uiModal = getUpgradeCtaUi();
             closeUpgradeModal();
             if (uiModal && !uiModal.hasConnectedAccount) {
+                bbaiRememberUpgradeIntent('locked_modal');
                 if (typeof openAuthSignupModal === 'function') {
                     openAuthSignupModal();
                 }
@@ -2431,6 +2433,7 @@
         var ctaUiEarly = getUpgradeCtaUi();
         if (ctaUiEarly && !ctaUiEarly.hasConnectedAccount) {
             trackDashboardEvent('locked_action_signup_clicked', { source: getAnalyticsPageSource(), reason: reason || 'upgrade_required' });
+            bbaiRememberUpgradeIntent('locked_action');
             if (typeof openAuthSignupModal === 'function') {
                 openAuthSignupModal();
             }
@@ -2451,7 +2454,7 @@
         }
 
         var adminState = getAdminCreditsState();
-        var upgradeUrl = adminState.upgradeUrl || getUpgradeUrl();
+        var upgradeUrl = bbaiBuildUpgradeUrl(adminState.upgradeUrl || getUpgradeUrl(), 'locked_modal');
         var primaryLink = modalNode.querySelector('.bbai-locked-upgrade-modal__primary');
         if (primaryLink) {
             primaryLink.setAttribute('href', upgradeUrl || '#');
@@ -2574,15 +2577,251 @@
         return null;
     }
 
-    function getUpgradeUrl() {
-        return (window.BBAI_DASH && window.BBAI_DASH.upgradeUrl) ||
+
+    // ── 4.6.149 upgrade prompts: pure helpers (no DOM, unit-tested) ─────────
+
+    var BBAI_UPGRADE_INTENT_KEY = 'bbai_upgrade_intent';
+    var BBAI_UPGRADE_INTENT_MAX_AGE_MS = 30 * 60 * 1000;
+    var BBAI_PAID_PLAN_SLUGS = ['starter', 'growth', 'pro', 'agency', 'enterprise'];
+    var BBAI_FREE_PLAN_SLUGS = ['free', 'trial', 'anonymous_trial'];
+
+    /**
+     * Tag an oppti.dev pricing link with the plugin and where it was shown.
+     * Mirrors Usage_Tracker::with_pricing_params() in PHP: fixed labels only, no
+     * site URL, email or licence. Other hosts are returned unchanged.
+     */
+    function bbaiBuildUpgradeUrl(baseUrl, surface) {
+        var base = String(baseUrl || '');
+        var parsed;
+        var label;
+        if (!base) {
+            return '';
+        }
+        try {
+            parsed = new URL(base, window.location.origin);
+        } catch (e) {
+            return base;
+        }
+        if (parsed.hostname.toLowerCase() !== 'oppti.dev' && parsed.hostname.toLowerCase() !== 'www.oppti.dev') {
+            return base;
+        }
+        label = String(surface || 'upgrade').toLowerCase().replace(/[^a-z0-9_-]/g, '') || 'upgrade';
+        parsed.searchParams.set('plugin', 'alt_text');
+        parsed.searchParams.set('utm_source', 'wp-plugin');
+        parsed.searchParams.set('utm_medium', 'alt-text');
+        parsed.searchParams.set('utm_campaign', label);
+        return parsed.toString();
+    }
+
+    /** 'paid', 'free' or 'unknown' from a usage payload. Unknown never gets an upgrade prompt. */
+    function bbaiGetPlanState(usage) {
+        var plan;
+        var quotaType;
+        if (!usage || typeof usage !== 'object') {
+            return 'unknown';
+        }
+        if (usage.is_pro === true || usage.isPro === true) {
+            return 'paid';
+        }
+        quotaType = String(usage.quota_type || usage.quotaType || (usage.quota && usage.quota.quota_type) || '').toLowerCase();
+        plan = String(usage.plan_type || usage.plan || usage.plan_slug || usage.planSlug || (usage.quota && usage.quota.plan_type) || '')
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]/g, '');
+        if (quotaType === 'paid' || BBAI_PAID_PLAN_SLUGS.indexOf(plan) !== -1) {
+            return 'paid';
+        }
+        if (BBAI_FREE_PLAN_SLUGS.indexOf(plan) !== -1 || usage.is_free === true || quotaType === 'trial' || quotaType === 'monthly_account') {
+            return 'free';
+        }
+        return 'unknown';
+    }
+
+    /** After a run: only when this run produced results, images still need alt text, and the plan is known and not paid. */
+    function bbaiShouldShowUpgradePrompt(doneCount, missingCount, usage) {
+        var done = parseInt(doneCount, 10);
+        var missing = parseInt(missingCount, 10);
+        return isFinite(done) && done > 0 && isFinite(missing) && missing > 0 && bbaiGetPlanState(usage) === 'free';
+    }
+
+    function bbaiGetSameEmailNote() {
+        return __('Use the same email as your OpptiAI account so your plan connects.', 'beepbeep-ai-alt-text-generator');
+    }
+
+    /** Marketing copy for the post-run upgrade prompt. */
+    function bbaiBuildUpgradePromptCopy(doneCount, missingCount) {
+        var done = Math.max(0, parseInt(doneCount, 10) || 0);
+        var missing = Math.max(0, parseInt(missingCount, 10) || 0);
+        return {
+            message: sprintf(_n('%1$d image done.', '%1$d images done.', done, 'beepbeep-ai-alt-text-generator'), done, missing) + ' ' +
+                sprintf(_n('%2$d still needs alt text.', '%2$d still need alt text.', missing, 'beepbeep-ai-alt-text-generator'), done, missing),
+            button: __('Upgrade to finish the rest', 'beepbeep-ai-alt-text-generator'),
+            note: bbaiGetSameEmailNote()
+        };
+    }
+
+    /** Marketing copy for the limit-hit screen. Body leaves out the count sentence when the count is unknown or zero. */
+    function bbaiBuildLimitHitCopy(isDaily, missingCount) {
+        var missing = Math.max(0, parseInt(missingCount, 10) || 0);
+        var parts = [];
+        if (missing > 0) {
+            parts.push(sprintf(
+                _n(
+                    '%d image on this site still needs alt text. A paid plan covers the rest.',
+                    '%d images on this site still need alt text. A paid plan covers the rest.',
+                    missing,
+                    'beepbeep-ai-alt-text-generator'
+                ),
+                missing
+            ));
+        }
+        parts.push(__('Your allowance resets at the start of next month.', 'beepbeep-ai-alt-text-generator'));
+        return {
+            title: isDaily
+                ? __("You've reached today's limit", 'beepbeep-ai-alt-text-generator')
+                : __("You've used this month's generations", 'beepbeep-ai-alt-text-generator'),
+            body: parts.join(' '),
+            button: __('See plans', 'beepbeep-ai-alt-text-generator'),
+            note: bbaiGetSameEmailNote()
+        };
+    }
+
+    /**
+     * Allowance line shown when a bulk run starts. Only from a backend-reported
+     * remaining count: an unknown or negative number returns '' (nothing invented).
+     */
+    function bbaiBuildAllowanceLine(selectedCount, remainingCount) {
+        var selected = parseInt(selectedCount, 10);
+        var remaining = parseInt(remainingCount, 10);
+        var images;
+        var left;
+        if (!isFinite(selected) || selected <= 0 || !isFinite(remaining) || remaining < 0) {
+            return '';
+        }
+        left = sprintf(_n('%d generation left this month.', '%d generations left this month.', remaining, 'beepbeep-ai-alt-text-generator'), remaining);
+        if (selected <= remaining) {
+            return left;
+        }
+        images = sprintf(_n('%d image selected', '%d images selected', selected, 'beepbeep-ai-alt-text-generator'), selected);
+        return sprintf(
+            __('%1$s, %2$s %3$s', 'beepbeep-ai-alt-text-generator'),
+            images,
+            left,
+            __('The rest will need to wait for next month or a paid plan.', 'beepbeep-ai-alt-text-generator')
+        );
+    }
+
+    /** Whether the allowance line may be shown: signed-in free plan with a known remaining count. */
+    function bbaiAllowanceRemainingFor(usage) {
+        var remaining;
+        if (bbaiGetPlanState(usage) !== 'free') {
+            return null;
+        }
+        if (String(usage.quota_type || usage.quotaType || '').toLowerCase() === 'trial' || usage.is_trial === true || String(usage.auth_state || '').toLowerCase() === 'anonymous') {
+            return null;
+        }
+        if (usage.remaining === undefined || usage.remaining === null || usage.remaining === '') {
+            return null;
+        }
+        remaining = parseInt(usage.remaining, 10);
+        return isFinite(remaining) && remaining >= 0 ? remaining : null;
+    }
+
+    /** Parse the stored upgrade intent: the surface name, or '' if missing, malformed or older than 30 minutes. */
+    function bbaiParseUpgradeIntent(raw, now) {
+        var data;
+        try {
+            data = JSON.parse(String(raw || ''));
+        } catch (e) {
+            return '';
+        }
+        if (!data || typeof data !== 'object' || typeof data.surface !== 'string' || !/^[a-z0-9_-]{1,40}$/.test(data.surface)) {
+            return '';
+        }
+        if (typeof data.at !== 'number' || (now - data.at) > BBAI_UPGRADE_INTENT_MAX_AGE_MS || (now - data.at) < -60000) {
+            return '';
+        }
+        return data.surface;
+    }
+
+    function bbaiRememberUpgradeIntent(surface) {
+        try {
+            window.sessionStorage.setItem(BBAI_UPGRADE_INTENT_KEY, JSON.stringify({ surface: String(surface || 'upgrade'), at: Date.now() }));
+        } catch (e) {
+            // Storage unavailable: the buyer simply lands on the dashboard after sign-up.
+        }
+    }
+
+    function bbaiTakeUpgradeIntent() {
+        var raw = '';
+        try {
+            raw = window.sessionStorage.getItem(BBAI_UPGRADE_INTENT_KEY) || '';
+        } catch (e) {
+            return '';
+        }
+        var surface = bbaiParseUpgradeIntent(raw, Date.now());
+        if (raw && !surface) {
+            try { window.sessionStorage.removeItem(BBAI_UPGRADE_INTENT_KEY); } catch (e2) {}
+        }
+        return surface;
+    }
+
+    function bbaiClearUpgradeIntent() {
+        try { window.sessionStorage.removeItem(BBAI_UPGRADE_INTENT_KEY); } catch (e) {}
+    }
+
+    /** Funnel events go through the existing consent-gated telemetry (bbai:analytics). Only the surface name is sent. */
+    function trackUpgradeFunnel(eventName, surface) {
+        dispatchAnalyticsEvent(eventName, { surface: String(surface || 'unknown') });
+    }
+
+    /** One upgrade click from a 4.6.149 surface: signed-out buyers sign up first and come back to the plans. */
+    function handleUpgradePromptClick(surface) {
+        var ui = getUpgradeCtaUi();
+        var usage = getUsageSnapshot(null);
+        trackUpgradeFunnel('upgrade_clicked', surface);
+        if (!ui || !ui.hasConnectedAccount) {
+            bbaiRememberUpgradeIntent(surface);
+            openAuthSignupModal();
+            return;
+        }
+        window.setTimeout(function() {
+            if (!openUpgradeModalCoalesced(usage)) {
+                openUpgradeDestination(usage, surface);
+            }
+        }, 0);
+    }
+
+    /** After sign-up or sign-in from an upgrade click: reopen the plans instead of just the dashboard. */
+    function maybeResumeUpgradeIntent() {
+        var ui = getUpgradeCtaUi();
+        var surface;
+        if (!ui || !ui.hasConnectedAccount) {
+            return;
+        }
+        surface = bbaiTakeUpgradeIntent();
+        if (!surface) {
+            return;
+        }
+        bbaiClearUpgradeIntent();
+        trackUpgradeFunnel('upgrade_prompt_shown', 'after_signup');
+        window.setTimeout(function() {
+            var usage = getUsageSnapshot(null);
+            if (!openUpgradeModalCoalesced(usage)) {
+                openUpgradeDestination(usage, 'after_signup');
+            }
+        }, 600);
+    }
+
+    function getUpgradeUrl(surface) {
+        var raw = (window.BBAI_DASH && window.BBAI_DASH.upgradeUrl) ||
             (window.BBAI && window.BBAI.upgradeUrl) ||
             (config && config.upgradeUrl) ||
             '';
+        return surface ? bbaiBuildUpgradeUrl(raw, surface) : raw;
     }
 
-    function openUpgradeDestination(usage) {
-        var upgradeUrl = getUpgradeUrl();
+    function openUpgradeDestination(usage, surface) {
+        var upgradeUrl = getUpgradeUrl(surface || 'upgrade_destination');
         if (upgradeUrl) {
             try {
                 window.open(upgradeUrl, '_blank', 'noopener,noreferrer');
@@ -3715,77 +3954,92 @@
         }
 
         var fullMessage = baseMessage + '\n\n' + resetMessage;
+        var limitSurface = isDailyLimit ? 'limit_daily' : 'limit_monthly';
 
-        if (window.bbaiModal && typeof window.bbaiModal.show === 'function') {
-            try {
-                if (canManage) {
-                    window.bbaiModal.show({
-                        type: 'warning',
-                        title: isDailyLimit ? __('Today’s free allowance is used', 'beepbeep-ai-alt-text-generator') : __('This month’s free allowance is used', 'beepbeep-ai-alt-text-generator'),
-                        message: fullMessage + '\n\n' + __('Your existing ALT text is still available to review. Upgrade to continue generating ALT text now.', 'beepbeep-ai-alt-text-generator'),
-                        buttons: [
-                            {
-                                text: __('Upgrade to Growth', 'beepbeep-ai-alt-text-generator'),
-                                primary: true,
-                                action: function() {
-                                    window.bbaiModal.close();
-                                    var modalOpened = openUpgradeModalCoalesced(usage);
-                                    if (!modalOpened && typeof showNotification === 'function') {
-                                        showNotification(__('Unable to open the upgrade modal. Please refresh and try again.', 'beepbeep-ai-alt-text-generator'), 'warning');
+        // 4.6.149: the limit-hit screen leads with what is still undone. The count of
+        // images still needing alt text is read from the site (REST list), never guessed.
+        function presentLimitScreen(missingCount) {
+            var limitCopy = bbaiBuildLimitHitCopy(isDailyLimit, missingCount);
+            var managerMessage = limitCopy.body + '\n\n' + limitCopy.note;
+
+            if (window.bbaiModal && typeof window.bbaiModal.show === 'function') {
+                try {
+                    if (canManage) {
+                        window.bbaiModal.show({
+                            type: 'warning',
+                            title: limitCopy.title,
+                            message: managerMessage,
+                            buttons: [
+                                {
+                                    text: limitCopy.button,
+                                    primary: true,
+                                    action: function() {
+                                        window.bbaiModal.close();
+                                        trackUpgradeFunnel('upgrade_clicked', limitSurface);
+                                        var modalOpened = openUpgradeModalCoalesced(usage);
+                                        if (!modalOpened) {
+                                            modalOpened = openUpgradeDestination(usage, limitSurface);
+                                        }
+                                        if (!modalOpened && typeof showNotification === 'function') {
+                                            showNotification(__('Unable to open the upgrade modal. Please refresh and try again.', 'beepbeep-ai-alt-text-generator'), 'warning');
+                                        }
                                     }
                                 }
-                            },
-                            {
-                                text: __('Maybe later', 'beepbeep-ai-alt-text-generator'),
-                                primary: false,
-                                action: function() {
-                                    window.bbaiModal.close();
+                            ]
+                        });
+                        trackUpgradeFunnel('upgrade_prompt_shown', limitSurface);
+                    } else {
+                        window.bbaiModal.show({
+                            type: 'warning',
+                            title: limitCopy.title,
+                            message: fullMessage + '\n\n' + __('You do not have permission to upgrade this account. Please contact the account owner.', 'beepbeep-ai-alt-text-generator'),
+                            buttons: [
+                                {
+                                    text: __('OK', 'beepbeep-ai-alt-text-generator'),
+                                    primary: true,
+                                    action: function() {
+                                        window.bbaiModal.close();
+                                    }
                                 }
-                            }
-                        ]
-                    });
-                } else {
-                    window.bbaiModal.show({
-                        type: 'warning',
-                        title: isDailyLimit ? __('Today’s free allowance is used', 'beepbeep-ai-alt-text-generator') : __('This month’s free allowance is used', 'beepbeep-ai-alt-text-generator'),
-                        message: fullMessage + '\n\n' + __('You do not have permission to upgrade this account. Please contact the account owner.', 'beepbeep-ai-alt-text-generator'),
-                        buttons: [
-                            {
-                                text: __('OK', 'beepbeep-ai-alt-text-generator'),
-                                primary: true,
-                                action: function() {
-                                    window.bbaiModal.close();
-                                }
-                            }
-                        ]
-                    });
+                            ]
+                        });
+                    }
+                    ensureVisibleLimitModalOrFallback(canManage ? limitCopy.title + '\n\n' + managerMessage : fullMessage, usage, canManage);
+                    if (window.bbaiModal && window.bbaiModal.activeModal) {
+                        return;
+                    }
+                } catch (modalError) {
+                    window.BBAI_LOG && window.BBAI_LOG.error('[AI Alt Text] Failed to show quota modal', modalError);
                 }
-                ensureVisibleLimitModalOrFallback(fullMessage, usage, canManage);
-                if (window.bbaiModal && window.bbaiModal.activeModal) {
-                    return;
-                }
-            } catch (modalError) {
-                window.BBAI_LOG && window.BBAI_LOG.error('[AI Alt Text] Failed to show quota modal', modalError);
+
+                showLimitFallbackDialog(canManage ? limitCopy.title + '\n\n' + managerMessage : fullMessage, usage, canManage);
+                return;
             }
 
-            showLimitFallbackDialog(fullMessage, usage, canManage);
-            return;
-        }
+            if (!canManage) {
+                if (typeof showNotification === 'function') {
+                    showNotification(fullMessage + ' ' + __('Please contact the account owner to upgrade.', 'beepbeep-ai-alt-text-generator'), 'warning');
+                }
+                return;
+            }
 
-        if (!canManage) {
+            var modalOpened = openUpgradeModalCoalesced(usage);
             if (typeof showNotification === 'function') {
-                showNotification(fullMessage + ' ' + __('Please contact the account owner to upgrade.', 'beepbeep-ai-alt-text-generator'), 'warning');
+                var fallbackMessage = limitCopy.title + ' ' + limitCopy.body;
+                if (!modalOpened) {
+                    fallbackMessage += ' ' + __('Unable to open the upgrade modal automatically.', 'beepbeep-ai-alt-text-generator');
+                }
+                showNotification(fallbackMessage, 'warning');
             }
-            return;
         }
 
-        var modalOpened = openUpgradeModalCoalesced(usage);
-        if (typeof showNotification === 'function') {
-            var fallbackMessage = fullMessage;
-            if (!modalOpened) {
-                fallbackMessage += ' ' + __('Unable to open the upgrade modal automatically.', 'beepbeep-ai-alt-text-generator');
-            }
-            showNotification(fallbackMessage, 'warning');
+        if (canManage) {
+            getLimitPreviewData(true).done(function(preview) {
+                var missingNow = preview && preview.missing_count !== undefined ? parseInt(preview.missing_count, 10) : 0;
+                presentLimitScreen(isNaN(missingNow) ? 0 : Math.max(0, missingNow));
+            });
+        } else {
+            presentLimitScreen(0);
         }
     }
 
@@ -8421,7 +8675,7 @@
 		                        window.bbaiPushToast(
                                     'success',
                                     isWeakOnlyRun
-                                        ? sprintf(_n('Successfully queued %d weak ALT improvement!', 'Successfully queued %d weak ALT improvements!', queued, 'beepbeep-ai-alt-text-generator'), queued)
+                                        ? sprintf(_n('Queued %d weak alt text improvement.', 'Queued %d weak alt text improvements.', queued, 'beepbeep-ai-alt-text-generator'), queued)
                                         : sprintf(_n('Queued %d image for regeneration.', 'Queued %d images for regeneration.', queued, 'beepbeep-ai-alt-text-generator'), queued),
                                     { duration: 5000 }
                                 );
@@ -18653,6 +18907,48 @@
         }
     }
 
+    /**
+     * 4.6.149 post-run upgrade prompt. Shown only after a refreshed run when images still need
+     * alt text and the plan is known to be unpaid. Counts: successes this run (postGen.generated_count)
+     * and the missing count read after the post-run refresh. Hidden for paid plans and unknown plans.
+     */
+    function renderBulkProgressUpgradePrompt($modal, $complete, state, suppress) {
+        var $prompt = $complete.find('[data-bbai-bulk-progress-upgrade-prompt]');
+        var postGen = state && state.postGen ? state.postGen : null;
+        var root;
+        var usage;
+        var copy;
+
+        if (!$prompt.length) {
+            return;
+        }
+
+        usage = postGen && postGen.usage ? postGen.usage : getUsageSnapshot(null);
+        root = typeof getDashboardRootNode === 'function' ? getDashboardRootNode() : null;
+
+        if (
+            suppress ||
+            !postGen ||
+            !postGen.counts_fresh ||
+            (root && root.getAttribute('data-bbai-is-premium') === '1') ||
+            !bbaiShouldShowUpgradePrompt(postGen.generated_count, postGen.missing_count, usage)
+        ) {
+            $prompt.prop('hidden', true);
+            return;
+        }
+
+        copy = bbaiBuildUpgradePromptCopy(postGen.generated_count, postGen.missing_count);
+        $prompt.find('[data-bbai-bulk-progress-upgrade-prompt-text]').text(copy.message);
+        $prompt.find('[data-bbai-bulk-progress-upgrade-prompt-note]').text(copy.note);
+        $prompt.find('[data-bbai-bulk-progress-upgrade-prompt-btn]').text(copy.button);
+        $prompt.prop('hidden', false);
+
+        if (!$modal.data('bbaiUpgradePromptTracked')) {
+            $modal.data('bbaiUpgradePromptTracked', true);
+            trackUpgradeFunnel('upgrade_prompt_shown', 'post_run');
+        }
+    }
+
     function renderBulkProgressState($modal, state) {
         var $subtitle;
         var $helper;
@@ -18953,6 +19249,8 @@
                 $supportingLine.prop('hidden', !(presentation && (presentation.supportingLine || presentation.automationCta)));
             }
         }
+
+        renderBulkProgressUpgradePrompt($modal, $complete, state, providerUnavailable && hasIssues);
 
         trackBulkProgressQuotaCtaShown($modal, state, ctaConfig);
         if (isComplete && !hasIssues && presentation && presentation.capCta) {
@@ -19838,7 +20136,8 @@
                     optimized_count: counts.optimized,
                     auth_mode: authMode || '',
                     trial_exhausted: trialExhausted,
-                    credits_remaining: creditsRemaining
+                    credits_remaining: creditsRemaining,
+                    counts_fresh: refreshed !== undefined
                 };
                 if (usageAfter) {
                     snap.usage = usageAfter;
@@ -20662,10 +20961,13 @@
         $modal.removeData('bbaiBulkLastProcessingForLiveFeed');
         $modal.removeData('bbaiBulkProviderStopped');
         $modal.removeData('bbaiBulkNonProviderFailures');
+        $modal.removeData('bbaiUpgradePromptTracked');
         resetBulkProgressLog($modal);
 
         // Update initial state
-        updateBulkProgressStatusNote($modal, '', '');
+        // 4.6.149: unpaid accounts see what is left before the run, only from a backend-reported count.
+        var allowanceLine = bbaiBuildAllowanceLine(total, bbaiAllowanceRemainingFor(getUsageSnapshot(null)));
+        updateBulkProgressStatusNote($modal, allowanceLine, 'neutral');
         state = syncBulkProgressState($modal, {
             total: total,
             processed: 0,
@@ -20883,6 +21185,11 @@
             '                    <button type="button" class="bbai-btn bbai-btn-secondary bbai-bulk-progress__action bbai-bulk-progress__action--secondary" data-bbai-bulk-progress-secondary hidden></button>' +
             '                </div>' +
             '                <p class="bbai-bulk-progress__supporting-line" data-bbai-bulk-progress-supporting-line hidden></p>' +
+            '                <div class="bbai-bulk-progress__upgrade-prompt" data-bbai-bulk-progress-upgrade-prompt hidden>' +
+            '                    <p class="bbai-bulk-progress__supporting-line" data-bbai-bulk-progress-upgrade-prompt-text></p>' +
+            '                    <button type="button" class="bbai-btn bbai-btn-secondary bbai-bulk-progress__action" data-bbai-bulk-progress-upgrade-prompt-btn></button>' +
+            '                    <p class="bbai-bulk-progress__supporting-line" data-bbai-bulk-progress-upgrade-prompt-note></p>' +
+            '                </div>' +
             '            </div>' +
             '        </div>' +
             '    </div>' +
@@ -20903,6 +21210,12 @@
 
         $modal.on('click', '[data-bbai-bulk-progress-background]', function() {
             minimizeBulkProgress('run_background');
+        });
+
+        $modal.on('click', '[data-bbai-bulk-progress-upgrade-prompt-btn]', function(event) {
+            event.preventDefault();
+            minimizeBulkProgress('upgrade_prompt');
+            handleUpgradePromptClick('post_run');
         });
 
         $modal.on('click', '[data-bbai-bulk-progress-stop]', function() {
@@ -24146,5 +24459,10 @@
         }, 10000);
 
     }, true /* capture */);
+
+    // 4.6.149: after sign-up or sign-in from an upgrade click, reopen the plans.
+    $(function() {
+        maybeResumeUpgradeIntent();
+    });
 
 })(jQuery);

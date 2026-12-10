@@ -908,10 +908,59 @@ class Usage_Tracker {
     /**
      * Get upgrade URL
      */
-    public static function get_upgrade_url() {
+    public static function get_upgrade_url( $surface = 'upgrade' ) {
         $default = 'https://oppti.dev/pricing';
         $stored  = get_option('bbai_upgrade_url', $default);
-        return apply_filters('bbai_upgrade_url', $stored ?: $default);
+        return self::with_pricing_params( apply_filters('bbai_upgrade_url', $stored ?: $default), $surface );
+    }
+
+    /**
+     * Add the attribution params to an oppti.dev pricing/upgrade link.
+     *
+     * The one place Alt Text tags pricing links: plugin=alt_text, utm_source=wp-plugin,
+     * utm_medium=alt-text and utm_campaign=<surface>. Only fixed plugin and surface
+     * labels go in: no site URL, email, licence or other personal data. Links to
+     * other hosts (a custom bbai_upgrade_url) and params already on the URL are left alone.
+     *
+     * @param string $url     Pricing or upgrade URL.
+     * @param string $surface Where the link is shown, e.g. 'dashboard' or 'usage_page'.
+     * @return string URL with the params added, or the URL unchanged.
+     */
+    public static function with_pricing_params( $url, $surface = 'upgrade' ) {
+        $url = is_string( $url ) ? trim( $url ) : '';
+        if ( '' === $url ) {
+            return '';
+        }
+
+        $parts = wp_parse_url( $url );
+        $host  = is_array( $parts ) && isset( $parts['host'] ) ? strtolower( (string) $parts['host'] ) : '';
+        if ( 'oppti.dev' !== $host && 'www.oppti.dev' !== $host ) {
+            return $url;
+        }
+
+        $surface = sanitize_key( (string) $surface );
+        if ( '' === $surface ) {
+            $surface = 'upgrade';
+        }
+
+        $existing = array();
+        if ( ! empty( $parts['query'] ) ) {
+            wp_parse_str( (string) $parts['query'], $existing );
+        }
+
+        $params = array(
+            'plugin'       => 'alt_text',
+            'utm_source'   => 'wp-plugin',
+            'utm_medium'   => 'alt-text',
+            'utm_campaign' => $surface,
+        );
+        foreach ( $params as $key => $value ) {
+            if ( isset( $existing[ $key ] ) && '' !== (string) $existing[ $key ] ) {
+                unset( $params[ $key ] );
+            }
+        }
+
+        return empty( $params ) ? $url : add_query_arg( $params, $url );
     }
 
     /**

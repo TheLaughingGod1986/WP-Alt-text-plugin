@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: BeepBeep AI – Alt Text Generator 4.6.148\n"
+"Project-Id-Version: BeepBeep AI – Alt Text Generator 4.6.149\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/app\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -4237,4 +4237,121 @@ msgstr ""
 
 #: assets/js/bbai-admin.js
 msgid "Daily limit reached for today (5/day). %d monthly credits still left. Your daily limit resets tomorrow."
+msgstr ""
+
+#: assets/js/bbai-admin.js:2680
+msgid "You've reached today's limit"
+msgstr ""
+
+#: assets/js/bbai-admin.js:2681
+msgid "You've used this month's generations"
+msgstr ""
+
+#: assets/js/bbai-admin.js:2669
+#, php-format
+msgid "%d image on this site still needs alt text. A paid plan covers the rest."
+msgid_plural "%d images on this site still need alt text. A paid plan covers the rest."
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/js/bbai-admin.js:2677
+msgid "Your allowance resets at the start of next month."
+msgstr ""
+
+#: assets/js/bbai-admin.js:2363
+msgid "See plans"
+msgstr ""
+
+#: assets/js/bbai-admin.js:2655
+#, php-format
+msgid "%1$d image done."
+msgid_plural "%1$d images done."
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/js/bbai-admin.js:2656
+#, php-format
+msgid "%2$d still needs alt text."
+msgid_plural "%2$d still need alt text."
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/js/bbai-admin.js:2657
+msgid "Upgrade to finish the rest"
+msgstr ""
+
+#: assets/js/bbai-admin.js:2647
+#: templates/upgrade-modal.php:333
+#: admin/partials/bottom-upsell-cta.php:149
+msgid "Use the same email as your OpptiAI account so your plan connects."
+msgstr ""
+
+#: assets/js/bbai-admin.js:2700
+#, php-format
+msgid "%d generation left this month."
+msgid_plural "%d generations left this month."
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/js/bbai-admin.js:2704
+#, php-format
+msgid "%d image selected"
+msgid_plural "%d images selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/js/bbai-admin.js:2706
+#, php-format
+msgid "%1$s, %2$s %3$s"
+msgstr ""
+
+#: assets/js/bbai-admin.js:2709
+msgid "The rest will need to wait for next month or a paid plan."
+msgstr ""
+
+#: assets/js/bbai-admin.js:8678
+#, php-format
+msgid "Queued %d weak alt text improvement."
+msgid_plural "Queued %d weak alt text improvements."
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/js/bbai-dashboard-scripts.js:716
+msgid "Confirming your plan…"
+msgstr ""
+
+#: assets/js/bbai-dashboard-scripts.js:728
+msgid "Your plan is now active."
+msgstr ""
+
+#: admin/class-bbai-core.php:2026
+msgid "Your plan and credits will update on this site once payment is confirmed. Refresh this page if they haven't changed yet."
+msgstr ""
+
+#. translators: %s: monthly price with currency symbol
+#: admin/partials/bottom-upsell-cta.php:139
+#, php-format
+msgid "Enable Auto-Optimisation – from %s/month"
+msgstr ""
+
+#: admin/partials/bottom-upsell-cta.php:142
+msgid "Enable Auto-Optimisation"
+msgstr ""
+
+#. translators: %s: monthly price with currency symbol
+#: admin/partials/bottom-upsell-cta.php:146
+#, php-format
+msgid "From %s/month · Cancel anytime"
+msgstr ""
+
+#. translators: %s: monthly price with currency symbol
+#: admin/class-bbai-credit-usage-page.php:463
+#, php-format
+msgid "Growth · %s/month"
+msgstr ""
+
+#. translators: %s: monthly price with currency symbol
+#: admin/class-bbai-credit-usage-page.php:481
+#, php-format
+msgid "%s/month • Cancel anytime"
 msgstr ""

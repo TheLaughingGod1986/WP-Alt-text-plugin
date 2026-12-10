@@ -1286,6 +1286,7 @@ class API_Client_V2 {
 				'blog_id'           => $blog_id,
 				'network_id'        => $network_id,
 				'is_multisite'      => $is_multisite,
+				'plugin_id'         => 'alt_text',
 				'plugin_version'    => defined( 'BEEPBEEP_AI_VERSION' ) ? BEEPBEEP_AI_VERSION : '1.0.0',
 				'wordpress_version' => get_bloginfo( 'version' ),
 			) + $signup
@@ -1476,6 +1477,7 @@ class API_Client_V2 {
 				'blog_id'      => $blog_id,
 				'network_id'   => $network_id,
 				'is_multisite' => $is_multisite,
+				'plugin_id'    => 'alt_text',
 			)
 		);
 

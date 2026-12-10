@@ -330,6 +330,7 @@ $bbai_show_agency_by_default = $bbai_is_agency_plan;
                                 <?php echo esc_html($bbai_primary_button_label); ?>
                             </button>
                             <p class="bbai-upgrade-modal__risk-note"><?php esc_html_e('100 monthly images. Great for small business websites. Cancel anytime.', 'beepbeep-ai-alt-text-generator'); ?></p>
+                            <p class="bbai-upgrade-modal__risk-note"><?php esc_html_e('Use the same email as your OpptiAI account so your plan connects.', 'beepbeep-ai-alt-text-generator'); ?></p>
                         <?php else : ?>
                             <a href="<?php echo esc_url($bbai_billing_url); ?>" class="bbai-btn bbai-btn-primary bbai-btn-lg bbai-upgrade-modal__primary-action" data-bbai-upgrade-primary-action="1">
                                 <?php echo esc_html($bbai_primary_button_label); ?>
@@ -367,6 +368,7 @@ $bbai_show_agency_by_default = $bbai_is_agency_plan;
                             <?php esc_html_e('Upgrade to Growth', 'beepbeep-ai-alt-text-generator'); ?>
                         </button>
                         <p class="bbai-upgrade-modal__risk-note"><?php esc_html_e('Includes bulk processing and Autopilot. Cancel anytime.', 'beepbeep-ai-alt-text-generator'); ?></p>
+                        <p class="bbai-upgrade-modal__risk-note"><?php esc_html_e('Use the same email as your OpptiAI account so your plan connects.', 'beepbeep-ai-alt-text-generator'); ?></p>
                     </div>
                 </div>
                 <?php endif; ?>

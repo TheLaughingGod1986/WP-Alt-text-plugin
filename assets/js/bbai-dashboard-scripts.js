@@ -597,6 +597,8 @@
             });
         }
 
+        applyPlanSync(response);
+
         var usedNum = parseInt(used, 10) || 0;
         var limitNum = parseInt(limit, 10) || 0;
         $('.bbai-usage-count-main').text(usedNum.toLocaleString() + ' of ' + limitNum.toLocaleString() + ' images processed this month');
@@ -616,6 +618,148 @@
             }
         }
     }
+
+
+    // ── 4.6.149 plan sync: plan label, upgrade prompts, and the post-checkout pending state ──
+
+    var i18n = (window.wp && window.wp.i18n) || null;
+    var __ = i18n && typeof i18n.__ === 'function' ? i18n.__ : function(text) { return text; };
+    var PLAN_POLL_INTERVAL_MS = 5000;
+    var PLAN_POLL_MAX_TRIES = 6;
+    var PAID_PLAN_SLUGS = ['starter', 'growth', 'pro', 'agency', 'enterprise'];
+    var planPollTimer = null;
+    var planPollStarted = false;
+
+    /** True only for a paid plan, from the same usage payload fields the plugin already reads. */
+    function planSyncIsPaid(usage) {
+        var plan;
+        if (!usage || typeof usage !== 'object') {
+            return false;
+        }
+        if (usage.is_pro === true || usage.isPro === true) {
+            return true;
+        }
+        if (String(usage.quota_type || usage.quotaType || '').toLowerCase() === 'paid') {
+            return true;
+        }
+        plan = String(usage.plan_type || usage.plan || '').toLowerCase().replace(/[^a-z0-9_-]/g, '');
+        return PAID_PLAN_SLUGS.indexOf(plan) !== -1;
+    }
+
+    /** Whether another poll is allowed: at most PLAN_POLL_MAX_TRIES reads in total. */
+    function planSyncShouldPoll(triesDone) {
+        return (parseInt(triesDone, 10) || 0) < PLAN_POLL_MAX_TRIES;
+    }
+
+    function applyPlanSync(usage) {
+        var label;
+        if (!usage || typeof usage !== 'object') {
+            return;
+        }
+        label = typeof usage.plan_label === 'string' ? usage.plan_label.trim() : '';
+        if (label) {
+            $('[data-bbai-plan-label-text]').text(label);
+            $('[data-bbai-dashboard-root][data-bbai-plan-label], #bbai-dashboard-main[data-bbai-plan-label]').attr('data-bbai-plan-label', label);
+        }
+        if (planSyncIsPaid(usage)) {
+            $('[data-bbai-free-only-prompt]').attr('hidden', 'hidden').css('display', 'none');
+        }
+    }
+
+    function planSyncTrack(eventName, surface) {
+        try {
+            document.dispatchEvent(new CustomEvent('bbai:analytics', {
+                detail: { event: eventName, timestamp: Date.now(), surface: surface }
+            }));
+        } catch (e) {
+            // Telemetry is optional.
+        }
+    }
+
+    function planSyncStatusNode() {
+        var $node = $('[data-bbai-plan-pending-status]');
+        var $anchor;
+        if ($node.length) {
+            return $node;
+        }
+        $anchor = $('.notice-success.bbai-preserve-notice p').first();
+        if (!$anchor.length) {
+            return $();
+        }
+        $node = $('<span data-bbai-plan-pending-status role="status" aria-live="polite"></span>');
+        $anchor.append(document.createTextNode(' ')).append($node);
+        return $node;
+    }
+
+    function planSyncSetStatus(text) {
+        var $node = planSyncStatusNode();
+        if ($node.length) {
+            $node.text(text);
+        }
+    }
+
+    /**
+     * After Stripe returns (?checkout=success): re-read the existing usage endpoint every 5 seconds,
+     * up to 6 times, until the plan reads as paid. No other endpoint is called.
+     */
+    function startPendingPlanCheck() {
+        var config = window.BBAI_DASH || window.BBAI || {};
+        var usageUrl = config.restUsage;
+        var nonce = config.nonce || '';
+        var tries = 0;
+
+        if (planPollStarted || !usageUrl) {
+            return;
+        }
+        planPollStarted = true;
+        planSyncTrack('checkout_returned', 'checkout');
+        planSyncSetStatus(__('Confirming your plan…', 'beepbeep-ai-alt-text-generator'));
+
+        function tick() {
+            tries += 1;
+            $.ajax({
+                url: usageUrl,
+                method: 'GET',
+                headers: { 'X-WP-Nonce': nonce }
+            }).done(function(payload) {
+                if (payload && typeof payload === 'object') {
+                    updateUsageDisplay(payload);
+                    if (planSyncIsPaid(payload)) {
+                        planSyncSetStatus(__('Your plan is now active.', 'beepbeep-ai-alt-text-generator'));
+                        planSyncTrack('plan_active_confirmed', 'checkout');
+                        return;
+                    }
+                }
+                schedule();
+            }).fail(function() {
+                schedule();
+            });
+        }
+
+        function schedule() {
+            if (!planSyncShouldPoll(tries)) {
+                planSyncSetStatus('');
+                return;
+            }
+            planPollTimer = window.setTimeout(tick, PLAN_POLL_INTERVAL_MS);
+        }
+
+        tick();
+    }
+
+    window.bbaiPlanSync = {
+        isPaid: planSyncIsPaid,
+        shouldPoll: planSyncShouldPoll,
+        apply: applyPlanSync,
+        intervalMs: PLAN_POLL_INTERVAL_MS,
+        maxTries: PLAN_POLL_MAX_TRIES
+    };
+
+    $(function() {
+        if (/[?&]checkout=success(&|$)/.test(window.location.search)) {
+            startPendingPlanCheck();
+        }
+    });
 
     if (typeof window.refreshUsageStats === 'undefined') {
         window.refreshUsageStats = window.alttextai_refresh_usage;

@@ -679,7 +679,7 @@ JS,
 				'restRoot'         => esc_url_raw( rest_url() ),
 				'restPlans'        => esc_url_raw( rest_url( 'bbai/v1/plans' ) ),
 				'l10n'             => $l10n_common,
-				'upgradeUrl'       => esc_url( Usage_Tracker::get_upgrade_url() ),
+				'upgradeUrl'       => esc_url_raw( Usage_Tracker::get_upgrade_url( 'media_library' ) ),
 				'billingPortalUrl' => esc_url( Usage_Tracker::get_billing_portal_url() ),
 				'checkoutPrices'   => $checkout_prices,
 				'canManage'        => $this->user_can_manage(),
@@ -1480,7 +1480,7 @@ JS,
 			wp_enqueue_script(
 				'bbai-dashboard-scripts',
 				$base_url . $dashboard_scripts_js,
-				array( 'jquery', 'bbai-dashboard' ),
+				array( 'jquery', 'wp-i18n', 'bbai-dashboard' ),
 				$asset_version( $dashboard_scripts_js, '1.0.0' ),
 				true
 			);
@@ -1670,7 +1670,7 @@ JS,
 		// app.beepbeep.ai no longer resolves: the plugin dashboard opens the auth modal.
 		$bbai_signup_url  = esc_url_raw( add_query_arg( array( 'page' => 'bbai', 'bbai_open_auth' => '1', 'bbai_auth_tab' => 'register' ), admin_url( 'admin.php' ) ) );
 		$bbai_login_url   = esc_url_raw( add_query_arg( array( 'page' => 'bbai', 'bbai_open_auth' => '1', 'bbai_auth_tab' => 'login' ), admin_url( 'admin.php' ) ) );
-		$bbai_upgrade_url = esc_url_raw( \BeepBeepAI\AltTextGenerator\Usage_Tracker::get_upgrade_url() );
+		$bbai_upgrade_url = esc_url_raw( \BeepBeepAI\AltTextGenerator\Usage_Tracker::get_upgrade_url( 'upgrade_fallback' ) );
 		$bbai_cta_inline  = implode(
 			"\n",
 			array(
@@ -1809,7 +1809,7 @@ JS,
 			'restQueue'              => esc_url_raw( rest_url( 'bbai/v1/queue' ) ),
 			'restRoot'               => esc_url_raw( rest_url() ),
 			'restPlans'              => esc_url_raw( rest_url( 'bbai/v1/plans' ) ),
-			'upgradeUrl'             => esc_url( Usage_Tracker::get_upgrade_url() ),
+			'upgradeUrl'             => esc_url_raw( Usage_Tracker::get_upgrade_url( 'dashboard' ) ),
 			'billingPortalUrl'       => esc_url( Usage_Tracker::get_billing_portal_url() ),
 			'usageAdminUrl'          => esc_url_raw( admin_url( 'admin.php?page=bbai-credit-usage' ) ),
 			'checkoutPrices'         => $checkout_prices,
@@ -1941,7 +1941,7 @@ JS,
 				'nonce'            => wp_create_nonce( 'beepbeepai_nonce' ),
 				'ajaxurl'          => admin_url( 'admin-ajax.php' ),
 				'usage'            => $usage_data,
-				'upgradeUrl'       => esc_url( Usage_Tracker::get_upgrade_url() ),
+				'upgradeUrl'       => esc_url_raw( Usage_Tracker::get_upgrade_url( 'dashboard' ) ),
 				'billingPortalUrl' => esc_url( Usage_Tracker::get_billing_portal_url() ),
 				'priceIds'         => $checkout_prices,
 				'restPlans'        => esc_url_raw( rest_url( 'bbai/v1/plans' ) ),
