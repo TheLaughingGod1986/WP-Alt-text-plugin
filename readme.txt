@@ -164,6 +164,7 @@ Privacy policy: https://posthog.com/privacy
 * Shows how many generations you have left before you start a bulk run.
 * Your plan now updates on screen after you return from checkout.
 * Upgrade prices shown in the plugin now match your currency.
+* Account and plan checks now stop after one attempt when the service does not respond.
 * Wording updates.
 
 = 4.6.148 =

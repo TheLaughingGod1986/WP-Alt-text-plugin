@@ -131,6 +131,12 @@ class API_Client_V2 {
 				return $response;
 			}
 
+			// 4.6.149: only generation requests retry after a timeout. Every other endpoint
+			// fails fast so a dead backend is not waited on again and again.
+			if ( ! $is_generation_request && 'api_timeout' === $response->get_error_code() ) {
+				return $response;
+			}
+
 			if ( $is_generation_request ) {
 				if ( ! $this->is_transient_network_error( $response ) || $transient_network_retries >= 1 ) {
 					return $response;
@@ -1629,11 +1635,11 @@ class API_Client_V2 {
 				$error_code    = $response->get_error_code();
 				$error_message = $response->get_error_message();
 
-				// Retry on timeout/unreachable errors (likely cold start)
-				if ( ( 'api_timeout' === $error_code || 'api_unreachable' === $error_code ) && $attempt < $max_retries ) {
+				// Timeouts fail fast (4.6.149: no retry); only an unreachable host is retried.
+				if ( 'api_unreachable' === $error_code && $attempt < $max_retries ) {
 					$this->log_api_event(
 						'info',
-						'Retrying /auth/me after timeout',
+						'Retrying /auth/me after unreachable host',
 						array(
 							'attempt'     => $attempt + 1,
 							'max_retries' => $max_retries,
@@ -3294,10 +3300,11 @@ class API_Client_V2 {
 
 			if ( is_wp_error( $response ) ) {
 				$error_code = $response->get_error_code();
-				if ( ( 'api_timeout' === $error_code || 'api_unreachable' === $error_code ) && $attempt < $max_retries ) {
+				// Timeouts fail fast (4.6.149: no retry); only an unreachable host is retried.
+				if ( 'api_unreachable' === $error_code && $attempt < $max_retries ) {
 					$this->log_api_event(
 						'info',
-						'Retrying /billing/plans after timeout',
+						'Retrying /billing/plans after unreachable host',
 						array(
 							'attempt'     => $attempt + 1,
 							'max_retries' => $max_retries,
