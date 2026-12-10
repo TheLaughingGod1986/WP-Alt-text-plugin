@@ -4,6 +4,16 @@ All notable changes to this plugin are documented in this file.
 
 The format is loosely based on Keep a Changelog, but optimized for internal release notes.
 
+### 4.6.149 - 2026-12-10
+
+- Clearer upgrade options when you reach your limit.
+- Shows how many images still need alt text after each run.
+- Shows how many generations you have left before you start a bulk run.
+- Your plan now updates on screen after you return from checkout.
+- Upgrade prices shown in the plugin now match your currency.
+- Account and plan checks now stop after one attempt when the service does not respond.
+- Wording updates.
+
 ### 4.6.148 - 2026-12-04
 
 - Show one clear message when alt text can't be generated, instead of a success message and ticks.

@@ -605,6 +605,7 @@ trait Core_Admin_UI {
                                 <?php if ( $bbai_trait_header_free_inline && null !== $bbai_trait_nav_credits_rem ) : ?>
                                 <span
                                     class="bbai-header-free-credits-upgrade-line"
+                                    data-bbai-free-only-prompt="1"
                                     tabindex="0"
                                     role="link"
                                     data-action="show-upgrade-modal"
@@ -627,6 +628,7 @@ trait Core_Admin_UI {
                                 <?php elseif ( $bbai_trait_header_free_inline && null === $bbai_trait_nav_credits_rem ) : ?>
                                 <span
                                     class="bbai-header-free-credits-upgrade-line"
+                                    data-bbai-free-only-prompt="1"
                                     tabindex="0"
                                     role="link"
                                     data-action="show-upgrade-modal"
@@ -634,7 +636,7 @@ trait Core_Admin_UI {
                                     title="<?php esc_attr_e( 'View plans and upgrade', 'beepbeep-ai-alt-text-generator' ); ?>"
                                 ><?php esc_html_e( 'FREE → Upgrade', 'beepbeep-ai-alt-text-generator' ); ?></span>
                                 <?php else : ?>
-                                <span class="bbai-header-plan-badge"><?php echo esc_html(is_string($plan_label) ? $plan_label : ucfirst($bbai_plan_slug ?? 'free')); ?></span>
+                                <span class="bbai-header-plan-badge" data-bbai-plan-label-text><?php echo esc_html(is_string($plan_label) ? $plan_label : ucfirst($bbai_plan_slug ?? 'free')); ?></span>
                                 <?php if ( null !== $bbai_trait_nav_credits_rem && $bbai_is_authenticated ) : ?>
                                 <div
                                     class="bbai-credits-pill"

@@ -403,7 +403,7 @@ $bbai_daily_button_attrs = static function ( array $action ): string {
 				<a class="bbai-daily-btn bbai-daily-btn--secondary" <?php echo $bbai_daily_button_attrs( $bbai_daily_rescan ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 					<span aria-hidden="true">↻</span><?php echo esc_html( $bbai_daily_rescan['label'] ); ?>
 				</a>
-				<a class="bbai-daily-btn bbai-daily-btn--upgrade" <?php echo $bbai_daily_button_attrs( $bbai_daily_upgrade ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+				<a class="bbai-daily-btn bbai-daily-btn--upgrade"<?php echo $bbai_daily_can_autopilot ? '' : ' data-bbai-free-only-prompt="1"'; ?> <?php echo $bbai_daily_button_attrs( $bbai_daily_upgrade ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 					<span aria-hidden="true">♛</span><?php echo esc_html( $bbai_daily_upgrade['label'] ); ?>
 				</a>
 			</div>

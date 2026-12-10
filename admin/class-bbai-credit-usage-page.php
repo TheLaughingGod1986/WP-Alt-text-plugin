@@ -454,7 +454,16 @@ class Credit_Usage_Page {
 				$upgrade_context = __( 'Automate your ALT workflow before usage becomes manual overhead.', 'beepbeep-ai-alt-text-generator' );
 			}
 
-			$upgrade_eyebrow = __( 'Growth · £12.99/month', 'beepbeep-ai-alt-text-generator' );
+			$growth_price_label = ( class_exists( '\BeepBeepAI\AltTextGenerator\Core' ) && method_exists( '\BeepBeepAI\AltTextGenerator\Core', 'get_growth_price_label' ) )
+				? \BeepBeepAI\AltTextGenerator\Core::get_growth_price_label()
+				: '';
+			$upgrade_eyebrow = '' !== $growth_price_label
+				? sprintf(
+					/* translators: %s: monthly price with currency symbol, e.g. £12.99 */
+					__( 'Growth · %s/month', 'beepbeep-ai-alt-text-generator' ),
+					$growth_price_label
+				)
+				: __( 'Growth', 'beepbeep-ai-alt-text-generator' );
 			$upgrade_title = __( 'Automate your ALT workflow', 'beepbeep-ai-alt-text-generator' );
 			$upgrade_description = $missing_images > 0
 				? sprintf(
@@ -466,7 +475,13 @@ class Credit_Usage_Page {
 			$upgrade_cta_label = __( 'Upgrade to Growth', 'beepbeep-ai-alt-text-generator' );
 			$upgrade_cta_type = 'upgrade';
 			$upgrade_cta_url = $billing_portal_url;
-			$upgrade_footer = __( '£12.99/month • Cancel anytime', 'beepbeep-ai-alt-text-generator' );
+			$upgrade_footer = '' !== $growth_price_label
+				? sprintf(
+					/* translators: %s: monthly price with currency symbol, e.g. £12.99 */
+					__( '%s/month • Cancel anytime', 'beepbeep-ai-alt-text-generator' ),
+					$growth_price_label
+				)
+				: __( 'Cancel anytime', 'beepbeep-ai-alt-text-generator' );
 		}
 
 		return [

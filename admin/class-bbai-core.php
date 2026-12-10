@@ -1419,7 +1419,7 @@ class Core {
         $plan_param = in_array($plan_input, $valid_plan_ids, true) ? $plan_input : '';
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Admin page routing, not form processing.
         $price_id = isset($_GET['price_id']) && $_GET['price_id'] !== null ? sanitize_text_field(wp_unslash($_GET['price_id'])) : '';
-        $fallback = Usage_Tracker::get_upgrade_url();
+        $fallback = Usage_Tracker::get_upgrade_url( 'checkout_fallback' );
 
         if ($plan_param) {
             $mapped_price = $this->get_checkout_price_id($plan_param);
@@ -1501,7 +1501,17 @@ class Core {
      * @return array{symbol:string,code:string,free:float|int,starter:float,growth:float,pro:float,agency:float,credits:float}
      */
     public function get_checkout_currency(): array {
-        if ($this->is_us_checkout_client()) {
+        return self::resolve_checkout_currency( $this->is_us_checkout_client() );
+    }
+
+    /**
+     * Currency config for a US or non-US admin, after the bbai_checkout_currency filter.
+     *
+     * @param bool $is_us Whether the admin request is a US checkout client.
+     * @return array
+     */
+    private static function resolve_checkout_currency( bool $is_us ): array {
+        if ($is_us) {
             $currency = [
                 'symbol'  => '$',
                 'code'    => 'USD',
@@ -1532,6 +1542,24 @@ class Core {
          */
         $filtered = apply_filters('bbai_checkout_currency', $currency);
         return is_array($filtered) ? $filtered : $currency;
+    }
+
+    /**
+     * Growth monthly price for the admin's checkout currency, e.g. "£12.99".
+     *
+     * Reads the same source as the upgrade modal (get_checkout_currency), so static
+     * upgrade lines never hard-code an amount. Returns '' if no price is known.
+     */
+    public static function get_growth_price_label(): string {
+        $country = \BeepBeepAI\AltTextGenerator\BBAI_Admin_Country::country();
+        $is_us   = (bool) apply_filters( 'bbai_is_us_checkout_client', ( 'US' === $country ), $country );
+        $cur     = self::resolve_checkout_currency( $is_us );
+        $amount  = isset( $cur['growth'] ) && is_numeric( $cur['growth'] ) ? (float) $cur['growth'] : 0.0;
+        $symbol  = isset( $cur['symbol'] ) && is_string( $cur['symbol'] ) ? $cur['symbol'] : '';
+        if ( $amount <= 0 || '' === $symbol ) {
+            return '';
+        }
+        return $symbol . number_format( $amount, 2 );
     }
 
     /**
@@ -1995,7 +2023,7 @@ class Core {
                 ?>
                 <div class="notice notice-success is-dismissible bbai-preserve-notice">
                     <p><strong><?php esc_html_e('Thanks, your payment went through.', 'beepbeep-ai-alt-text-generator'); ?></strong>
-                    <?php esc_html_e('Your plan and credits update on this site within a minute. Refresh this page if they have not changed yet.', 'beepbeep-ai-alt-text-generator'); ?></p>
+                    <?php esc_html_e('Your plan and credits will update on this site once payment is confirmed. Refresh this page if they haven\'t changed yet.', 'beepbeep-ai-alt-text-generator'); ?></p>
                 </div>
                 <?php
             } elseif ($checkout === 'cancel') {
@@ -2268,6 +2296,9 @@ class Core {
                     'review_completed',
                     'library_state_conflict_detected',
                     'upgrade_clicked',
+                    'upgrade_prompt_shown',
+                    'checkout_returned',
+                    'plan_active_confirmed',
                     'upgrade_completed',
                     'checkout_session_created',
                     'checkout_started',
@@ -2855,7 +2886,7 @@ class Core {
 
         $dashboard_url = admin_url('admin.php?page=bbai');
         $upgrade_url = class_exists('\BeepBeepAI\AltTextGenerator\Usage_Tracker')
-            ? \BeepBeepAI\AltTextGenerator\Usage_Tracker::get_upgrade_url()
+            ? \BeepBeepAI\AltTextGenerator\Usage_Tracker::get_upgrade_url( 'onboarding' )
             : $dashboard_url;
         ?>
         <div class="wrap bbai-wrap bbai-modern bbai-onboarding" data-bbai-onboarding-step="2">
@@ -8919,7 +8950,7 @@ class Core {
         $url = add_query_arg(['page' => 'bbai', 'bbai_open_auth' => '1', 'bbai_auth_tab' => 'register', 'bbai_auth_context' => 'register_exhausted'], admin_url('admin.php'));
         ?>
         <div class="notice notice-info bbai-trial-exhausted-notice">
-            <p><?php esc_html_e('Your 10 free alt texts are done. Create a free account for 25 a month, no card.', 'beepbeep-ai-alt-text-generator'); ?>
+            <p><?php esc_html_e('You’ve used this site’s tries. Create a free account to keep generating. No credit card needed.', 'beepbeep-ai-alt-text-generator'); ?>
                 <a href="<?php echo esc_url($url); ?>"<?php if (in_array($page, ['bbai', 'bbai-guide'], true)) : ?> data-action="show-auth-modal" data-auth-tab="register" data-bbai-modal-context="register_exhausted"<?php endif; ?>><?php esc_html_e('Create a free account', 'beepbeep-ai-alt-text-generator'); ?></a>
             </p>
             <form method="post" action="<?php echo esc_url(admin_url('admin-post.php')); ?>">

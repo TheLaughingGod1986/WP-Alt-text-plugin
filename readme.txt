@@ -7,7 +7,7 @@ Tags: alt text, alt text generator, image seo, ai alt text, woocommerce
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 4.6.148
+Stable tag: 4.6.149
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: beepbeep-ai-alt-text-generator
@@ -157,6 +157,15 @@ Purpose: If the site owner opts in, send plugin usage events such as activation 
 Privacy policy: https://posthog.com/privacy
 
 == Changelog ==
+
+= 4.6.149 =
+* Clearer upgrade options when you reach your limit.
+* Shows how many images still need alt text after each run.
+* Shows how many generations you have left before you start a bulk run.
+* Your plan now updates on screen after you return from checkout.
+* Upgrade prices shown in the plugin now match your currency.
+* Account and plan checks now stop after one attempt when the service does not respond.
+* Wording updates.
 
 = 4.6.148 =
 * Show one clear message when alt text can't be generated, instead of a success message and ticks.
@@ -373,6 +382,9 @@ Privacy policy: https://posthog.com/privacy
 * Maintenance release.
 
 == Upgrade Notice ==
+
+= 4.6.149 =
+Clearer upgrade options when you reach your limit, and a count of images still needing alt text after each run.
 
 = 4.6.148 =
 Clearer message when alt text can't be generated because of a problem on our side.
