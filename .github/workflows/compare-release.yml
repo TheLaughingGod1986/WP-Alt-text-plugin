@@ -1,0 +1,38 @@
+name: WordPress.org Plugin Check baseline
+on:
+  push:
+    branches: ['qa/compare-wporg-*']
+permissions:
+  contents: read
+jobs:
+  previous:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: wp-cli
+          extensions: mysqli
+          coverage: none
+      - name: Inspect public package without activating it
+        run: |
+          set -euo pipefail
+          sudo systemctl start mysql
+          mysql -uroot -proot -e 'CREATE DATABASE wp_qa'
+          mkdir "$RUNNER_TEMP/wordpress"
+          cd "$RUNNER_TEMP/wordpress"
+          wp core download
+          wp config create --dbname=wp_qa --dbuser=root --dbpass=root --dbhost=127.0.0.1
+          wp config set DISABLE_WP_CRON true --raw
+          wp config set WP_HTTP_BLOCK_EXTERNAL true --raw
+          mkdir -p wp-content/mu-plugins
+          echo "<?php add_filter('pre_wp_mail', '__return_true');" > wp-content/mu-plugins/mail.php
+          wp core install --url=http://127.0.0.1:8765 --title=Sandbox --admin_user=qaadmin --admin_password="$(openssl rand -hex 18)" --admin_email='qa@example.test' --skip-email
+          curl -fLsS --retry 3 https://downloads.wordpress.org/plugin/plugin-check.2.2.0.zip -o "$RUNNER_TEMP/check.zip"
+          curl -fLsS --retry 3 https://downloads.wordpress.org/plugin/beepbeep-ai-alt-text-generator.4.6.148.zip -o "$RUNNER_TEMP/beepbeep-ai-alt-text-generator.zip"
+          wp plugin install "$RUNNER_TEMP/check.zip" --activate
+          wp plugin install "$RUNNER_TEMP/beepbeep-ai-alt-text-generator.zip"
+          test "$(wp plugin get beepbeep-ai-alt-text-generator --field=version)" = "4.6.148"
+          wp plugin check beepbeep-ai-alt-text-generator --no-color | tee "$RUNNER_TEMP/result.txt"
+          test -s "$RUNNER_TEMP/result.txt"
