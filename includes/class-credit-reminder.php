@@ -41,7 +41,8 @@ final class Credit_Reminder {
     }
 
     public static function change(): void {
-        if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || ! current_user_can( 'manage_options' ) ) {
+        $method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+        if ( 'POST' !== $method || ! current_user_can( 'manage_options' ) ) {
             wp_die( esc_html__( 'Administrator access required.', 'beepbeep-ai-alt-text-generator' ), '', [ 'response' => 403 ] );
         }
         check_admin_referer( self::HOOK );
