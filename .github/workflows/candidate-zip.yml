@@ -1,0 +1,42 @@
+name: Candidate ZIP validation
+on:
+  pull_request:
+  push:
+    branches: ['qa/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and inspect candidate archive
+        run: |
+          bash scripts/build-plugin-zip.bash "$RUNNER_TEMP/candidate.zip"
+          zip="$RUNNER_TEMP/candidate.zip"
+          unzip -t "$zip"
+          unzip -Z1 "$zip" > "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'beepbeep-ai-alt-text-generator/beepbeep-ai-alt-text-generator.php' "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'beepbeep-ai-alt-text-generator/readme.txt' "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'beepbeep-ai-alt-text-generator/uninstall.php' "$RUNNER_TEMP/zip-files.txt"
+          if grep -Ev '^beepbeep-ai-alt-text-generator/' "$RUNNER_TEMP/zip-files.txt"; then
+            echo "Unexpected top-level archive entry"
+            exit 1
+          fi
+          if grep -Ei '(^|/)([.]git|[.]env([.]|$)|node_modules|tests|docs|AGENTS[.]md|HANDOVER[^/]*[.]md|COPY-FOR-MARKETING[.]md)(/|$)' "$RUNNER_TEMP/zip-files.txt"; then
+            echo "Release candidate contains development-only files"
+            exit 1
+          fi
+          grep -Fx 'beepbeep-ai-alt-text-generator/includes/class-credit-reset.php' "$RUNNER_TEMP/zip-files.txt"
+          unzip -p "$zip" beepbeep-ai-alt-text-generator/admin/partials/dashboard-logged-in-page.php | grep -F 'opptiai-credits.ics'
+          php -l includes/class-credit-reset.php
+          php -l admin/partials/dashboard-logged-in-page.php
+          php -l includes/class-api-client-v2.php
+          php -l includes/class-usage-tracker.php
+          node --check assets/js/bbai-admin.js
+          node --check assets/js/bbai-admin.min.js
+      - name: Test shipped upgrade copy
+        run: |
+          npm install --ignore-scripts --no-save --package-lock=false --no-audit --no-fund jest@29.7.0 sprintf-js@1.1.3
+          node node_modules/jest/bin/jest.js --config='{"testEnvironment":"node"}' --runInBand tests/js/upgrade-prompts.test.js
