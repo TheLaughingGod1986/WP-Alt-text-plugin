@@ -193,6 +193,8 @@ require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-bbai-admin-country.php';
 require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-api-client-v2.php';
 require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-input-validator.php';
 require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-usage-tracker.php';
+require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-credit-reminder.php';
+\BeepBeepAI\AltTextGenerator\Credit_Reminder::init();
 require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-bbai-telemetry.php';
 require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-bbai-attribution.php';
 require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/helpers-auditor-attribution.php';
@@ -317,6 +319,7 @@ if ( ! function_exists( 'beepbeepai_activate' ) ) {
 if ( ! function_exists( 'beepbeepai_deactivate_current_site' ) ) {
 	function beepbeepai_deactivate_current_site() {
 		require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-bbai-deactivator.php';
+		\BeepBeepAI\AltTextGenerator\Credit_Reminder::deactivate();
 		\BeepBeepAI\AltTextGenerator\Deactivator::deactivate();
 	}
 }

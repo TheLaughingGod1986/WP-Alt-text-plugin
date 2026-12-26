@@ -79,6 +79,14 @@ Weighing up options? [Compare AI alt text tools for WordPress](https://oppti.dev
 
 == Frequently Asked Questions ==
 
+= Can I get a reminder when my credits reset? =
+
+When your dashboard shows a confirmed reset time, you can download a calendar file and add it to your calendar. Times are shown in UTC.
+
+Site administrators can also request one email to their own WordPress profile address. Email reminders are off by default. Choose "Cancel email reminder" on the dashboard to cancel. If both OpptiAI Alt Text and OpptiAI Titles support reminders on the same site, you can cancel from either dashboard.
+
+Your site uses WP-Cron and WordPress mail to send the reminder. Delivery depends on your site's mail settings and may be delayed on quiet sites. You need to request a new reminder for each reset.
+
 = Is OpptiAI Alt Text free? =
 
 Yes, it is free to try. The coverage scan is free, and you can generate alt text for your first images before you sign up. A free account adds a monthly allowance, which you can use one image at a time or in bulk. Paid plans add more volume.
@@ -159,6 +167,9 @@ Privacy policy: https://posthog.com/privacy
 == Changelog ==
 
 = 4.6.149 =
+* See your next confirmed credit reset time and download a calendar reminder.
+* Site administrators can request or cancel a one-time email reminder.
+* The first dashboard visit now preserves the credit balance reported by your account.
 * Clearer upgrade options when you reach your limit.
 * Shows how many images still need alt text after each run.
 * Shows how many generations you have left before you start a bulk run.
@@ -384,7 +395,7 @@ Privacy policy: https://posthog.com/privacy
 == Upgrade Notice ==
 
 = 4.6.149 =
-Clearer upgrade options when you reach your limit, and a count of images still needing alt text after each run.
+See your confirmed credit balance and next reset, set an optional reminder, and check how many images still need alt text.
 
 = 4.6.148 =
 Clearer message when alt text can't be generated because of a problem on our side.

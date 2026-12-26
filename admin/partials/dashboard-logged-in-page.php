@@ -394,6 +394,23 @@ $bbai_daily_button_attrs = static function ( array $action ): string {
 						<a download="opptiai-credits.ics" href="data:text/calendar;charset=utf-8,<?php echo esc_attr( rawurlencode( $bbai_credit_reset['calendar'] ) ); ?>"><?php esc_html_e( 'Download calendar reminder (.ics)', 'beepbeep-ai-alt-text-generator' ); ?></a>
 					</p>
 				<?php endif; ?>
+				<?php
+				$bbai_reminder = \BeepBeepAI\AltTextGenerator\Credit_Reminder::controls();
+				if ( $bbai_reminder && ( $bbai_reminder['pending'] || $bbai_credit_reset ) ) :
+					?>
+					<form method="post" action="<?php echo esc_url( $bbai_reminder['url'] ); ?>">
+						<input type="hidden" name="action" value="<?php echo esc_attr( $bbai_reminder['action'] ); ?>">
+						<input type="hidden" name="_wpnonce" value="<?php echo esc_attr( $bbai_reminder['nonce'] ); ?>">
+						<input type="hidden" name="reset" value="<?php echo esc_attr( (string) ( $bbai_credit_reset['timestamp'] ?? 0 ) ); ?>">
+						<?php if ( $bbai_reminder['pending'] ) : ?>
+							<button type="submit" class="button" name="choice" value="cancel"><?php esc_html_e( 'Cancel email reminder', 'beepbeep-ai-alt-text-generator' ); ?></button>
+							<p class="description"><?php esc_html_e( 'One reminder is scheduled for your WordPress profile email.', 'beepbeep-ai-alt-text-generator' ); ?></p>
+						<?php else : ?>
+							<button type="submit" class="button" name="choice" value="schedule"><?php esc_html_e( 'Email me once at the next reset', 'beepbeep-ai-alt-text-generator' ); ?></button>
+							<p class="description"><?php esc_html_e( 'This site will send one reminder to your WordPress profile email using WP-Cron. Delivery may be delayed on quiet sites.', 'beepbeep-ai-alt-text-generator' ); ?></p>
+						<?php endif; ?>
+					</form>
+				<?php endif; ?>
 				<?php if ( ! $bbai_daily_is_pro_plan ) : ?>
 					<?php
 					$bbai_free_limit_note = $bbai_daily_remaining <= 0
