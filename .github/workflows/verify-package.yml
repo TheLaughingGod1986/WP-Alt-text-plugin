@@ -1,0 +1,239 @@
+name: Prepare WordPress release candidate
+on:
+  push:
+    branches: ['qa/prepare-release-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 11bc9e3084ffae95b9d7bc2d97a0de22d50c94e2
+      - name: Build and inspect candidate archive
+        run: |
+          bash scripts/build-plugin-zip.bash "$RUNNER_TEMP/candidate.zip"
+          zip="$RUNNER_TEMP/candidate.zip"
+          unzip -t "$zip"
+          unzip -Z1 "$zip" > "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'beepbeep-ai-alt-text-generator/beepbeep-ai-alt-text-generator.php' "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'beepbeep-ai-alt-text-generator/readme.txt' "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'beepbeep-ai-alt-text-generator/uninstall.php' "$RUNNER_TEMP/zip-files.txt"
+          if grep -Ev '^beepbeep-ai-alt-text-generator/' "$RUNNER_TEMP/zip-files.txt"; then
+            echo "Unexpected top-level archive entry"
+            exit 1
+          fi
+          if grep -Ei '(^|/)([.]git|[.]env([.]|$)|node_modules|tests|docs|AGENTS[.]md|HANDOVER[^/]*[.]md|COPY-FOR-MARKETING[.]md)(/|$)' "$RUNNER_TEMP/zip-files.txt"; then
+            echo "Release candidate contains development-only files"
+            exit 1
+          fi
+          echo "ZIP_PATH=$zip" >> "$GITHUB_ENV"
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: wp-cli
+          extensions: mysqli
+          coverage: none
+      - name: Check release metadata and compare the previous WordPress.org distribution
+        run: |
+          set -euo pipefail
+          ZIP_PATH="$(realpath "$ZIP_PATH")"
+          mkdir -p "$RUNNER_TEMP/bundle" "$RUNNER_TEMP/review"
+          cp "$ZIP_PATH" "$RUNNER_TEMP/bundle/beepbeep-ai-alt-text-generator-4.6.149.zip"
+          curl --fail --retry 3 --silent --show-error -L https://downloads.wordpress.org/plugin/beepbeep-ai-alt-text-generator.4.6.148.zip -o "$RUNNER_TEMP/beepbeep-ai-alt-text-generator.zip"
+          cd "$RUNNER_TEMP"
+          python <<'PY'
+          import hashlib, pathlib, re, zipfile, stat
+          slug='beepbeep-ai-alt-text-generator'
+          def manifest(path,version):
+              with zipfile.ZipFile(path) as z:
+                  assert z.testzip() is None
+                  result={}
+                  for entry in z.infolist():
+                      name=entry.filename
+                      assert name.startswith(slug+'/') and '..' not in name.split('/') and '\\' not in name and not stat.S_ISLNK(entry.external_attr>>16), name
+                      if entry.is_dir(): continue
+                      assert name not in result and not entry.flag_bits & 1, name
+                      result[name]=hashlib.sha256(z.read(entry)).hexdigest()
+                  readme=z.read(slug+'/readme.txt').decode('utf-8-sig')
+                  header=z.read(slug+'/beepbeep-ai-alt-text-generator.php').decode('utf-8-sig')
+                  assert re.search(r'(?im)^\s*\*?\s*Version:\s*'+re.escape(version)+r'\s*$',header)
+                  assert re.search(r'(?im)^Stable tag:\s*'+re.escape(version)+r'\s*$',readme)
+                  if version=='4.6.149':
+                      assert 'Email reminders are off by default.' in readme
+                      assert slug+'/includes/class-credit-reminder.php' in result
+                      assert re.search(r'(?im)^=\s*'+re.escape(version)+r'\s*=\s*$',readme)
+                      assert not [s for s in result if re.search(r'(^|/)([.]|scripts/|vendor/bin/|CHANGELOG.md|package-lock.json|node_modules/|tests?/|docs/|composer[.](json|lock)|.*[.](bak|zip|log|sh|sql|map|py|yml|yaml)$)',s,re.I)]
+                  return result
+          before=manifest(slug+'.zip','4.6.148')
+          path=pathlib.Path('bundle/beepbeep-ai-alt-text-generator-4.6.149.zip')
+          after=manifest(path,'4.6.149')
+          for group,names in [('added',after.keys()-before.keys()),('removed',before.keys()-after.keys()),('changed',[k for k in after if k in before and before[k]!=after[k]])]:
+              print('DIFF',group,len(names))
+              for key in sorted(names): print('FILE',group,key)
+          print('PACKAGE',len(after),path.stat().st_size,hashlib.sha256(path.read_bytes()).hexdigest())
+          PY
+          mkdir check
+          unzip -q "$ZIP_PATH" -d check
+          find check -type f -name '*.php' -print0 | xargs -0 -n1 -P4 php -l > "$RUNNER_TEMP/lint.txt"
+          echo "PASS PHP lint on $(wc -l < "$RUNNER_TEMP/lint.txt") packaged PHP files"
+      - name: Activate ZIP on disposable WordPress with synthetic quota
+        run: |
+          set -euo pipefail
+          zip="$(realpath "$ZIP_PATH")"
+          sudo systemctl start mysql
+          mysql -uroot -proot -e 'CREATE DATABASE wp_credit_qa'
+          mkdir -p "$RUNNER_TEMP/wordpress"
+          cd "$RUNNER_TEMP/wordpress"
+          wp core download
+          wp config create --dbname=wp_credit_qa --dbuser=root --dbpass=root --dbhost=127.0.0.1
+          wp config set DISABLE_WP_CRON true --raw
+          wp config set WP_HTTP_BLOCK_EXTERNAL true --raw
+          wp config set AUTOMATIC_UPDATER_DISABLED true --raw
+          mkdir -p wp-content/mu-plugins
+          cat > wp-content/mu-plugins/synthetic.php <<'PHP'
+          <?php
+          add_filter('pre_wp_mail',function($pre,$atts){
+              if ($atts['subject']==='Your OpptiAI credit reminder') {
+                  if ($atts['to'] !== 'qa@example.test') throw new Exception('Unexpected recipient');
+                  update_option('qa_mail_count',1+(int)get_option('qa_mail_count',0));
+              }
+              return true;
+          }, 10, 2);
+          add_filter('pre_http_request', function($pre, $args, $url){
+              $path = wp_parse_url($url,PHP_URL_PATH);
+              if (!preg_match('~/api/(titles/quota|usage)/?$~',$path)) {
+                  return new WP_Error('offline', 'Disabled in staging');
+              }
+              $used = strpos($path,'titles') !== false ? 24 : 25;
+              $wallet = ['success'=>true,'credits_used'=>$used,'credits_remaining'=>25-$used,'credits_total'=>25,'total_limit'=>25,'remaining'=>25-$used,'used'=>$used,'limit'=>25,'credits_per_page'=>2,'daily_limit'=>null,'plan'=>'free','auth_state'=>'authenticated','is_trial'=>false,'reset_date'=>get_option('qa_reset_time'),'source'=>'site_quotas_shared'];
+              return ['headers'=>['content-type'=>'application/json'],'body'=>wp_json_encode($wallet),'response'=>['code'=>200,'message'=>'OK'],'cookies'=>[],'filename'=>null];
+          }, 1, 3);
+          PHP
+          export WP_QA_PASS="$(openssl rand -hex 18)"
+          wp core install --url=http://127.0.0.1:8765 --title=Sandbox --admin_user=qaadmin --admin_password="$WP_QA_PASS" --admin_email='qa@example.test' --skip-email
+          wp plugin install "$RUNNER_TEMP/beepbeep-ai-alt-text-generator.zip" --activate
+          wp plugin is-active beepbeep-ai-alt-text-generator
+          wp plugin install "$zip" --force --activate
+          test "$(wp plugin get beepbeep-ai-alt-text-generator --field=version)" = "4.6.149"
+          echo "PASS upgrade 4.6.148 to 4.6.149"
+          wp plugin is-active beepbeep-ai-alt-text-generator
+          wp core version
+          wp option update qa_reset_time '2099-01-01T00:00:00.000Z'
+          wp option update beepti_license_key synthetic-qa
+          wp option update beepbeepai_license_key synthetic-qa
+          wp option update beepbeepai_license_data '{"organization":{"plan":"free","limit":25,"used":25},"site":{"id":"synthetic-site"}}' --format=json
+          wp option update beepbeepai_user_data '{"email":"qa@example.test","plan":"free","id":"synthetic-admin"}' --format=json
+
+          python3 -m venv "$RUNNER_TEMP/py"
+          source "$RUNNER_TEMP/py/bin/activate"
+          pip install -q playwright icalendar
+          php -S 127.0.0.1:8765 > "$RUNNER_TEMP/php.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          python <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os,shutil,subprocess
+          from icalendar import Calendar
+          with sync_playwright() as p:
+              browser=p.chromium.launch(executable_path=shutil.which('google-chrome'),headless=True)
+              tab=browser.new_page(accept_downloads=True)
+              origin='http://127.0.0.1:8765'
+              tab.route('**/*',lambda route: route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
+              tab.on('pageerror',lambda err:print('Browser error',str(err)[:150]))
+              tab.goto(origin+'/wp-login.php')
+              tab.fill('#user_login','qaadmin')
+              tab.fill('#user_pass',os.environ['WP_QA_PASS'])
+              tab.click('#wp-submit')
+              tab.wait_for_url('**/wp-admin/**')
+              dashboard=origin+'/wp-admin/admin.php?page=bbai'
+              tab.goto(dashboard)
+              link=tab.locator('a[download="opptiai-credits.ics"]:visible').first
+              try:
+                  link.wait_for(timeout=6500)
+              except:
+                  print(tab.locator('body').inner_text()[860:1320])
+                  raise
+              assert '00:00 UTC' in tab.locator('body').inner_text()
+              assert '25 / 25 used' in tab.locator('body').inner_text()
+              with tab.expect_download(timeout=6000) as d:
+                  link.click()
+              event=Calendar.from_ical(d.value.path().read_bytes()).walk('VEVENT')
+              assert len(event)==1 and event[0]['DTSTART'].dt.strftime('%Y%m%dT%H%M%SZ')=='20990101T090000Z'
+              print('PASS connected dashboard, reset time and calendar download')
+              subscribe=tab.locator('button[name="choice"][value="schedule"]:visible').first
+              cancel=tab.locator('button[name="choice"][value="cancel"]:visible').first
+              def wp(*args):
+                  return subprocess.check_output(['wp',*args],text=True).strip()
+              def count():
+                  return str(wp('cron','event','list','--field=hook').splitlines().count('bbai_credit_reminder'))
+              def change(button):
+                  with tab.expect_navigation(wait_until='domcontentloaded'):
+                      button.click(timeout=8000)
+              assert count()=='0'
+              print('PASS no schedule by default',flush=True)
+              change(subscribe)
+              if 'admin-post.php' in tab.url:
+                  print(tab.locator('body').inner_text()[:350])
+              cancel.wait_for(timeout=9000)
+              assert count()=='1'
+              tab.reload()
+              assert count()=='1'
+              change(cancel)
+              subscribe.wait_for(timeout=9000)
+              assert count()=='0'
+              print('PASS no default subscription, single opt-in, reload, cancel')
+              change(subscribe)
+              cancel.wait_for(timeout=9000)
+              assert count()=='1'
+              wp('cron','event','run','bbai_credit_reminder')
+              assert count()=='0'
+              assert wp('option','get','qa_mail_count')=='1'
+              print('PASS single WP-Cron event consumed, one intercepted email to synthetic admin')
+              tab.goto(dashboard)
+              change(subscribe)
+              assert count()=='1'
+              wp('user','update','qaadmin','--user_email=changed@example.test')
+              wp('cron','event','run','bbai_credit_reminder')
+              assert wp('option','get','qa_mail_count')=='1'
+              print('PASS email change invalidates previous consent')
+              subprocess.run(['wp','option','update','qa_reset_time','2020-01-01T00:00:00Z'],check=True)
+              subprocess.run(['wp','transient','delete','--all'],check=True)
+              tab.goto(dashboard,wait_until='networkidle')
+              assert link.count()==0 and '2099' not in tab.locator('body').inner_text()
+              print('PASS expired reset hidden')
+              browser.close()
+          PY
+      - name: Save the tested installable ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: beepbeep-ai-alt-text-generator-4.6.149
+          path: ${{ runner.temp }}/bundle/beepbeep-ai-alt-text-generator-4.6.149.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+      - name: WordPress Plugin Check on packaged files
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/wordpress"
+          curl --fail --retry 3 --silent --show-error -L https://downloads.wordpress.org/plugin/plugin-check.latest-stable.zip -o "$RUNNER_TEMP/plugin-check.zip"
+          wp plugin install "$RUNNER_TEMP/plugin-check.zip" --activate
+          wp plugin get plugin-check --field=version
+          code=0
+          wp plugin check beepbeep-ai-alt-text-generator --format=json > "$RUNNER_TEMP/review/check.json" || code=$?
+          python <<'PY'
+          import json,collections,os
+          report=json.load(open(os.environ['RUNNER_TEMP']+'/review/check.json'))
+          assert isinstance(report,list),type(report)
+          print('PLUGIN CHECK',len(report),collections.Counter(str(r.get('type')) for r in report))
+          print('ISSUES',collections.Counter(str(r.get('code')) for r in report).most_common(18))
+          errors=[r for r in report if str(r.get('type')).upper()=='ERROR']
+          for r in errors[:30]: print('PCP ERROR',str(r)[:450])
+          for r in report:
+              if 'reminder' in str(r.get('file','')).lower() or 'credit-reset' in str(r.get('file','')).lower(): print('REMINDER',str(r)[:420])
+          if errors: raise SystemExit(1)
+          PY
+          exit "$code"
