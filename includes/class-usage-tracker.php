@@ -359,21 +359,9 @@ class Usage_Tracker {
         // Mark as allocated (one-time per site)
         update_option('beepbeepai_free_credits_allocated', true, false);
         
-        // Update usage cache with free credits
-        $reset_ts = strtotime('first day of next month');
-        $usage_data = [
-            'used' => 0,
-            'limit' => 25,
-            'remaining' => 25,
-            'plan' => 'free',
-            'resetDate' => wp_date('Y-m-01', $reset_ts),
-            'resetTimestamp' => $reset_ts,
-            'auth_state' => 'authenticated',
-            'quota_type' => 'monthly_account',
-            'is_trial' => false,
-        ];
-        self::update_usage($usage_data);
-        
+        // get_local_usage_snapshot() uses this flag when the cache is empty.
+        // Writing a synthetic 25-credit wallet here would replace a real
+        // balance and its confirmed reset on the first dashboard visit.
         return true;
     }
 
