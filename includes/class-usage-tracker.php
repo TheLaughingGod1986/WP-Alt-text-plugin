@@ -857,6 +857,7 @@ class Usage_Tracker {
             'plan' => $plan,
             'plan_type' => $plan,
             'plan_label' => $plan_label,
+            'confirmed_reset_at' => $is_trial ? null : ($usage['confirmed_reset_at'] ?? null),
             'resetDate' => wp_date('Y-m-d', $reset_timestamp),
             'reset_date' => $reset_date_display,
             'reset_timestamp' => $reset_timestamp,
