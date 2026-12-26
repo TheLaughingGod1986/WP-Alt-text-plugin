@@ -5,10 +5,30 @@ on:
     # WordPress.org stats can lag, so run after the previous UTC day has settled.
     - cron: "30 6 * * *"
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/import-wporg-stats.yml'
+      - 'scripts/import-wporg-stats-to-posthog.mjs'
+
+permissions:
+  contents: read
 
 jobs:
   import-wporg-stats:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        slug:
+          - beepbeep-ai-alt-text-generator
+          - opptiai-titles
+          - opptiai-internal-linking
+          - opptiai-website-auditor
+    env:
+      WPORG_SLUG: ${{ matrix.slug }}
+      WPORG_DOWNLOAD_DAYS: 35
 
     steps:
       - name: Checkout repository
@@ -19,10 +39,13 @@ jobs:
         with:
           node-version: 20
 
+      - name: Validate public WordPress.org data without sending events
+        if: github.event_name == 'pull_request'
+        run: node scripts/import-wporg-stats-to-posthog.mjs --dry-run
+
       - name: Import WordPress.org stats to PostHog
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           POSTHOG_PROJECT_API_KEY: ${{ secrets.POSTHOG_PROJECT_API_KEY }}
           POSTHOG_API_HOST: https://us.i.posthog.com
-          WPORG_SLUG: beepbeep-ai-alt-text-generator
-          WPORG_DOWNLOAD_DAYS: 14
         run: node scripts/import-wporg-stats-to-posthog.mjs
