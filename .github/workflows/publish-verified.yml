@@ -1,0 +1,99 @@
+name: Publish tested WordPress.org 4.6.149
+on:
+  push:
+    branches: ['publish/wporg-4.6.149-verified']
+permissions:
+  actions: read
+  contents: read
+concurrency: wporg-beepbeep-ai-alt-text-generator
+jobs:
+  publish:
+    if: github.repository == 'TheLaughingGod1986/WP-Alt-text-plugin' && github.event.created == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      slug: beepbeep-ai-alt-text-generator
+      version: '4.6.149'
+      previous: '4.6.148'
+      digest: '2ecbe3e80f6bd1f4bf97f5339412210080ce8afa584ea8da481f9740c63439ca'
+    steps:
+      - name: Retrieve the passed upgrade-test artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/TheLaughingGod1986/WP-Alt-text-plugin/commits/main --jq .sha)" = "243d7cdf6fb7e355dd874d548382c2a0641498f1"
+          test "$(gh run view 52017812405 -R TheLaughingGod1986/WP-Alt-text-plugin --json conclusion -q .conclusion)" = success
+          gh run download 52017812405 -R TheLaughingGod1986/WP-Alt-text-plugin -n "$slug-$version"
+      - name: Prepare SVN working copy and compare against previous release
+        run: |
+          if ! command -v svn >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y subversion
+          fi
+          set -euo pipefail
+          base="https://plugins.svn.wordpress.org/$slug"
+          zip="$slug-$version.zip"
+          echo "$digest  $zip" | shasum -a 256 -c -
+          unzip -q "$zip" -d verified
+          candidate="$PWD/verified/$slug"
+          grep -E -i "^Stable tag:[[:space:]]*$version[[:space:]]*$" "$candidate/readme.txt"
+          svn checkout --non-interactive --depth empty "$base" wc
+          svn update --non-interactive --set-depth infinity wc/trunk
+          svn update --non-interactive --set-depth empty wc/tags
+          svn list --non-interactive "$base/tags/" > tags.txt
+          if grep -Fxq "$version/" tags.txt; then
+            echo "This version has a tag already. Check its release status."
+            exit 1
+          fi
+          grep -Fxq "$previous/" tags.txt
+          svn export --non-interactive --quiet "$base/tags/$previous" previous
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, subprocess, xml.etree.ElementTree as ET
+          def files(root):
+              return {p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).digest()
+                      for p in root.rglob('*') if p.is_file() and '.svn' not in p.parts}
+          trunk = Path("wc/trunk")
+          old = files(Path("previous"))
+          current = files(trunk)
+          new = files(next(Path("verified").iterdir()))
+          if not old or not current or not new: raise SystemExit("Missing distribution")
+          for name in sorted(old.keys() | current.keys()):
+              if current.get(name) not in (old.get(name),new.get(name)):
+                  raise SystemExit("Unreleased trunk changes in " + name)
+          print("Verified existing SVN version and trunk",len(old),len(current),len(new))
+          PY
+          rsync -a --delete --exclude='.svn' "$candidate/" wc/trunk/
+          python3 - <<'PY'
+          from pathlib import Path
+          import subprocess, xml.etree.ElementTree as ET
+          changes=ET.fromstring(subprocess.check_output(['svn','status','--xml','wc/trunk']))
+          removed=set()
+          for row in changes.iter('entry'):
+              path=Path(row.attrib['path'])
+              if row.find('wc-status').attrib['item']=='missing' and not any(p in removed for p in path.parents):
+                  removed.add(path)
+                  subprocess.run(['svn','delete','--force',str(path)],check=True)
+          PY
+          svn add --force --no-ignore --quiet wc/trunk
+          svn copy wc/trunk "wc/tags/$version"
+          svn status -q wc | wc -l
+          svn export --quiet "wc/tags/$version" staged
+          diff -qr "$candidate" staged
+          echo "Validated the full staged tag against the tested ZIP."
+      - name: Publish the verified trunk and version tag in a single SVN revision
+        env:
+          WPORG_USER: ${{ secrets.WPORG_USER || secrets.SVN_USERNAME || 'beepbeepv2' }}
+          WPORG_PASS: ${{ secrets.WPORG_PASS || secrets.SVN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$WPORG_PASS" ]]; then
+            echo "::error::WordPress.org SVN publishing credentials are required in Actions."
+            exit 1
+          fi
+          printf '%s\n' "$WPORG_PASS" | svn commit --non-interactive --no-auth-cache --username "$WPORG_USER" --password-from-stdin -m "Release $version with optional credit reset reminders" wc/trunk "wc/tags/$version"
+      - name: Verify the committed version
+        run: |
+          svn export --quiet --non-interactive "https://plugins.svn.wordpress.org/$slug/tags/$version" published
+          diff -qr "verified/$slug" published
