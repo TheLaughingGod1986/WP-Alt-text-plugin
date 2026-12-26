@@ -125,12 +125,15 @@ jobs:
               def wp(*args):
                   return subprocess.check_output(['wp',*args],text=True).strip()
               def count():
-                  return wp('eval', "echo count(array_filter(array_merge(...array_values(array_map(function($jobs){return array_values($jobs['bbai_credit_reminder']??[]);},_get_cron_array()))));")
+                  return str(wp('cron','event','list','--field=hook').splitlines().count('bbai_credit_reminder'))
               def change(button):
                   with tab.expect_navigation(wait_until='domcontentloaded'):
                       button.click(timeout=8000)
               assert count()=='0'
+              print('PASS no schedule by default',flush=True)
               change(subscribe)
+              if 'admin-post.php' in tab.url:
+                  print(tab.locator('body').inner_text()[:350])
               cancel.wait_for(timeout=9000)
               assert count()=='1'
               tab.reload()
