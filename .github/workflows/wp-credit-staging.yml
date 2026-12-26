@@ -73,6 +73,7 @@ jobs:
           wp option update beepbeepai_license_key synthetic-qa
           wp option update beepbeepai_license_data '{"organization":{"plan":"free","limit":25,"used":25},"site":{"id":"synthetic-site"}}' --format=json
           wp option update beepbeepai_user_data '{"email":"qa@example.test","plan":"free","id":"synthetic-admin"}' --format=json
+          wp eval '$live = \BeepBeepAI\AltTextGenerator\API_Client_V2::get_instance()->get_usage(); $cache = \BeepBeepAI\AltTextGenerator\Usage_Tracker::get_local_usage_snapshot(); if ( empty($live["confirmed_reset_at"]) || empty($cache["confirmed_reset_at"]) ) {throw new Exception("Missing synthetic quota in API client or cache");} echo "Confirmed API response and snapshot OK\n";'
           python3 -m venv "$RUNNER_TEMP/py"
           source "$RUNNER_TEMP/py/bin/activate"
           pip install -q playwright icalendar
