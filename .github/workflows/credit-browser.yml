@@ -1,0 +1,61 @@
+name: Private calendar download QA
+on:
+  push:
+    branches: ['qa/credit-browser-*']
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Generate two synthetic reset links
+        run: |
+          php <<'PHP' > "$RUNNER_TEMP/links.json"
+          <?php
+          define('ABSPATH', __DIR__);
+          require 'includes/class-credit-reset.php';
+          $links = [];
+          foreach (['2026-12-31T22:00:00-02:00','2027-03-28T15:52:39.554Z'] as $date) {
+              $result = \BeepBeepAI\AltTextGenerator\Credit_Reset::from_usage(['confirmed_reset_at'=>$date,'site'=>'private.example.test'], strtotime('2026-12-26T12:00:00Z'));
+              $links[] = 'data:text/calendar;charset=utf-8,' . rawurlencode($result['calendar']);
+          }
+          echo json_encode($links);
+          PHP
+      - name: Download in Chrome and parse the resulting iCalendar files offline
+        run: |
+          python3 -m venv "$RUNNER_TEMP/env"
+          source "$RUNNER_TEMP/env/bin/activate"
+          pip install --quiet playwright icalendar
+          cd "$RUNNER_TEMP"
+          python <<'PY'
+          import json, shutil, hashlib
+          from playwright.sync_api import sync_playwright
+          from icalendar import Calendar
+          links = json.load(open('links.json'))
+          assert len(links)==2
+          with sync_playwright() as p:
+              browser=p.chromium.launch(executable_path=shutil.which('google-chrome'),headless=True)
+              for zone in ['Europe/London','America/Los_Angeles','Asia/Tokyo']:
+                  tab=browser.new_page(timezone_id=zone,accept_downloads=True)
+                  requests=[]
+                  tab.on('request', lambda r:requests.append(r.url))
+                  tab.set_content('<a download="opptiai-credits.ics">Download calendar reminder (.ics)</a>')
+                  for href,expected in zip(links,['20270101T090000Z','20270328T155240Z']):
+                      tab.locator('a').evaluate('(a,href)=>a.href=href',href)
+                      with tab.expect_download(timeout=5000) as d:
+                          tab.locator('a').click()
+                      assert d.value.suggested_filename=='opptiai-credits.ics'
+                      data=d.value.path().read_bytes()
+                      assert b'private' not in data and b'RRULE:' not in data and not requests
+                      events=Calendar.from_ical(data).walk('VEVENT')
+                      assert len(events)==1 and len(events[0].walk('VALARM'))==1
+                      assert str(events[0].walk('VALARM')[0]['ACTION'])=='DISPLAY'
+                      assert events[0]['DTSTART'].dt.strftime('%Y%m%dT%H%M%SZ')==expected
+                      print('Verified', zone, expected, hashlib.sha256(data).hexdigest())
+                  tab.close()
+              browser.close()
+          PY
