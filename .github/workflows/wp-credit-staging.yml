@@ -1,0 +1,117 @@
+name: Staging ZIP and WordPress dashboard
+on:
+  push:
+    branches: ['qa/wp-credit-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and inspect candidate archive
+        run: |
+          bash scripts/build-plugin-zip.bash "$RUNNER_TEMP/candidate.zip"
+          zip="$RUNNER_TEMP/candidate.zip"
+          unzip -t "$zip"
+          unzip -Z1 "$zip" > "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'beepbeep-ai-alt-text-generator/beepbeep-ai-alt-text-generator.php' "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'beepbeep-ai-alt-text-generator/readme.txt' "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'beepbeep-ai-alt-text-generator/uninstall.php' "$RUNNER_TEMP/zip-files.txt"
+          if grep -Ev '^beepbeep-ai-alt-text-generator/' "$RUNNER_TEMP/zip-files.txt"; then
+            echo "Unexpected top-level archive entry"
+            exit 1
+          fi
+          if grep -Ei '(^|/)([.]git|[.]env([.]|$)|node_modules|tests|docs|AGENTS[.]md|HANDOVER[^/]*[.]md|COPY-FOR-MARKETING[.]md)(/|$)' "$RUNNER_TEMP/zip-files.txt"; then
+            echo "Release candidate contains development-only files"
+            exit 1
+          fi
+          echo "ZIP_PATH=$zip" >> "$GITHUB_ENV"
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: wp-cli
+          extensions: mysqli
+          coverage: none
+      - name: Activate ZIP on disposable WordPress with synthetic quota
+        run: |
+          set -euo pipefail
+          zip="$(realpath "$ZIP_PATH")"
+          sudo systemctl start mysql
+          mysql -uroot -proot -e 'CREATE DATABASE wp_credit_qa'
+          mkdir -p "$RUNNER_TEMP/wordpress"
+          cd "$RUNNER_TEMP/wordpress"
+          wp core download
+          wp config create --dbname=wp_credit_qa --dbuser=root --dbpass=root --dbhost=127.0.0.1
+          wp config set DISABLE_WP_CRON true --raw
+          wp config set WP_HTTP_BLOCK_EXTERNAL true --raw
+          wp config set AUTOMATIC_UPDATER_DISABLED true --raw
+          mkdir -p wp-content/mu-plugins
+          cat > wp-content/mu-plugins/synthetic.php <<'PHP'
+          <?php
+          add_filter('pre_wp_mail', '__return_true');
+          add_filter('pre_http_request', function($pre, $args, $url){
+              $path = wp_parse_url($url,PHP_URL_PATH);
+              if (!preg_match('~/api/(titles/quota|usage)/?$~',$path)) {
+                  return new WP_Error('offline', 'Disabled in staging');
+              }
+              $used = strpos($path,'titles') !== false ? 24 : 25;
+              $wallet = ['success'=>true,'credits_used'=>$used,'credits_remaining'=>25-$used,'credits_total'=>25,'total_limit'=>25,'remaining'=>25-$used,'used'=>$used,'limit'=>25,'credits_per_page'=>2,'daily_limit'=>null,'plan'=>'free','auth_state'=>'authenticated','is_trial'=>false,'reset_date'=>get_option('qa_reset_time'),'source'=>'site_quotas_shared'];
+              return ['headers'=>['content-type'=>'application/json'],'body'=>wp_json_encode($wallet),'response'=>['code'=>200,'message'=>'OK'],'cookies'=>[],'filename'=>null];
+          }, 1, 3);
+          PHP
+          export WP_QA_PASS="$(openssl rand -hex 18)"
+          wp core install --url=http://127.0.0.1:8765 --title=Sandbox --admin_user=qaadmin --admin_password="$WP_QA_PASS" --admin_email='qa@example.test' --skip-email
+          wp plugin install "$zip" --activate
+          wp plugin is-active beepbeep-ai-alt-text-generator
+          wp core version
+          wp option update qa_reset_time '2099-01-01T00:00:00.000Z'
+          wp option update beepti_license_key synthetic-qa
+          wp option update beepbeepai_license_key synthetic-qa
+          wp option update beepbeepai_license_data '{"organization":{"plan":"free","limit":25,"used":25},"site":{"id":"synthetic-site"}}' --format=json
+          wp option update beepbeepai_user_data '{"email":"qa@example.test","plan":"free","id":"synthetic-admin"}' --format=json
+          python3 -m venv "$RUNNER_TEMP/py"
+          source "$RUNNER_TEMP/py/bin/activate"
+          pip install -q playwright icalendar
+          php -S 127.0.0.1:8765 > "$RUNNER_TEMP/php.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          python <<'PY'
+          from playwright.sync_api import sync_playwright
+          import os,shutil,subprocess
+          from icalendar import Calendar
+          with sync_playwright() as p:
+              browser=p.chromium.launch(executable_path=shutil.which('google-chrome'),headless=True)
+              tab=browser.new_page(accept_downloads=True)
+              origin='http://127.0.0.1:8765'
+              tab.route('**/*',lambda route: route.continue_() if route.request.url.startswith(origin+'/') else route.abort())
+              tab.on('pageerror',lambda err:print('Browser error',str(err)[:150]))
+              tab.goto(origin+'/wp-login.php')
+              tab.fill('#user_login','qaadmin')
+              tab.fill('#user_pass',os.environ['WP_QA_PASS'])
+              tab.click('#wp-submit')
+              tab.wait_for_url('**/wp-admin/**')
+              dashboard=origin+'/wp-admin/admin.php?page=bbai'
+              tab.goto(dashboard)
+              link=tab.locator('a[download="opptiai-credits.ics"]:visible').first
+              try:
+                  link.wait_for(timeout=15000)
+              except:
+                  print(tab.locator('body').inner_text()[:1650])
+                  raise
+              assert '00:00 UTC' in tab.locator('body').inner_text()
+              with tab.expect_download(timeout=6000) as d:
+                  link.click()
+              event=Calendar.from_ical(d.value.path().read_bytes()).walk('VEVENT')
+              assert len(event)==1 and event[0]['DTSTART'].dt.strftime('%Y%m%dT%H%M%SZ')=='20990101T090000Z'
+              print('PASS connected dashboard, reset time and calendar download')
+              subprocess.run(['wp','option','update','qa_reset_time','2020-01-01T00:00:00Z'],check=True)
+              subprocess.run(['wp','transient','delete','--all'],check=True)
+              tab.goto(dashboard,wait_until='networkidle')
+              assert link.count()==0 and '2099' not in tab.locator('body').inner_text()
+              print('PASS expired reset hidden')
+              browser.close()
+          PY
