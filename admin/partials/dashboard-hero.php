@@ -143,11 +143,7 @@ if ( 'exhausted' === $bbai_guest_hero_variant ) {
 			number_format_i18n( $bbai_guest_remaining_images ),
 			number_format_i18n( $bbai_free_plan_monthly )
 		)
-		: sprintf(
-			/* translators: %s: free monthly generations available after signup. */
-			__( 'Create your free account now to keep generating ALT text with %s free generations every month for life. No credit card needed.', 'beepbeep-ai-alt-text-generator' ),
-			number_format_i18n( $bbai_free_plan_monthly )
-		);
+		: __( 'Create a free account to keep generating. No credit card needed.', 'beepbeep-ai-alt-text-generator' );
 
 	$bbai_primary_register = [
 		'label'       => __( 'Get 25 Free Generations Every Month', 'beepbeep-ai-alt-text-generator' ),
@@ -517,7 +513,7 @@ $bbai_left_helper_meta = isset( $bbai_left_helper_meta ) ? (string) $bbai_left_h
 					</p>
 				<?php elseif ( 'exhausted' === $bbai_guest_hero_variant ) : ?>
 					<p class="bbai-guest-hero__cta-hint" data-bbai-guest-trial-promise>
-						<?php esc_html_e( '25 free generations every month for life · No credit card needed', 'beepbeep-ai-alt-text-generator' ); ?>
+						<?php esc_html_e( 'Free to try. No credit card needed.', 'beepbeep-ai-alt-text-generator' ); ?>
 					</p>
 				<?php endif; ?>
 			</div>

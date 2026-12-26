@@ -191,8 +191,8 @@ class BbAIAuthModal {
                     ? '+' + coverageLift + ' percentage points'
                     : 'More accessible';
             }
-            if (registerButton) registerButton.textContent = 'Create Free Account — Get 25 Monthly';
-            if (footer) footer.textContent = '25 free AI generations every month for life. No credit card needed.';
+            if (registerButton) registerButton.textContent = 'Create free account';
+            if (footer) footer.textContent = 'Create a free account to keep generating. No credit card needed.';
             return;
         }
 
@@ -205,7 +205,7 @@ class BbAIAuthModal {
             if (subtitle) subtitle.textContent = 'Sign in to sync your subscription, usage quota, and account preferences.';
         } else {
             if (title) title.textContent = 'Create your free OpptiAI account';
-            if (subtitle) subtitle.textContent = 'Get 25 free AI generations every month. No credit card needed.';
+            if (subtitle) subtitle.textContent = 'Free to try. No credit card needed.';
         }
     }
 
@@ -238,6 +238,10 @@ class BbAIAuthModal {
 
     queuePostSignupOnboarding() {
         try {
+            // An upgrade click started this sign-up: the plans reopen after reload instead of the guide.
+            if (sessionStorage.getItem('bbai_upgrade_intent')) {
+                return;
+            }
             sessionStorage.setItem('bbai_show_post_signup_onboarding', '1');
         } catch (error) {
             // Ignore storage failures; registration itself should not be blocked.
@@ -434,7 +438,7 @@ class BbAIAuthModal {
                                 <p>Your new ALT text helps screen readers understand your images and gives search engines more useful image context.</p>
                                 <div class="alttext-auth-modal__offer">
                                     <strong>Keep going free</strong>
-                                    <span>25 free generations every month for life · No credit card</span>
+                                    <span>Create a free account to keep generating. No credit card needed.</span>
                                 </div>
                             </section>
 

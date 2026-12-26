@@ -15,10 +15,15 @@ namespace {
 		}
 
 		public function test_dashboard_cap_note(): void {
-			$new = 'You’ve used all 25 generations included in your plan this month.';
 			foreach ( array( 'admin/partials/dashboard-logged-in-page.php', 'assets/js/bbai-admin.js', 'assets/js/bbai-admin.min.js' ) as $rel ) {
 				$s = $this->src( $rel );
-				$this->assertStringContainsString( $new, $s, $rel );
+				// The dashboard knows the monthly balance. A daily error can lack that balance.
+				$expected = 'admin/partials/dashboard-logged-in-page.php' === $rel
+					? 'You’ve used your monthly credits. You can still review and edit ALT text manually.'
+					: 'You’ve reached a generation limit. You can still review and edit ALT text manually.';
+				$this->assertStringContainsString( $expected, $s, $rel );
+				$this->assertStringNotContainsString( 'used all 25 generations', $s, $rel );
+				$this->assertStringNotContainsString( '5 generations a day, out of your 25 credits', $s, $rel );
 				$this->assertStringNotContainsString( '25 free generations', $s, $rel );
 				$this->assertStringNotContainsString( 'generations a month on your current plan', $s, $rel );
 				$this->assertStringNotContainsString( 'wait for the monthly reset', $s, $rel );

@@ -1379,7 +1379,7 @@ $bbai_hero_credit_bar_aria = sprintf(
 		generateMissingAlt: '<?php echo esc_js( __( 'Generate ALT Text', 'beepbeep-ai-alt-text-generator' ) ); ?>',
 		generateAltForSingular: '<?php echo esc_js( __( 'Generate ALT Text', 'beepbeep-ai-alt-text-generator' ) ); ?>',
 		generateAltForPlural: '<?php echo esc_js( __( 'Generate ALT Text', 'beepbeep-ai-alt-text-generator' ) ); ?>',
-		postSignupFirstGeneration: '<?php echo esc_js( __( 'You have 25 free credits. Generate your first ALT text now.', 'beepbeep-ai-alt-text-generator' ) ); ?>',
+		postSignupFirstGeneration: '<?php echo esc_js( __( 'Your account is ready. Generate your first ALT text.', 'beepbeep-ai-alt-text-generator' ) ); ?>',
 		addCredits: '<?php echo esc_js( __( 'Add credits', 'beepbeep-ai-alt-text-generator' ) ); ?>',
 		rescanLibrary: '<?php echo esc_js( __( 'Re-scan Library', 'beepbeep-ai-alt-text-generator' ) ); ?>',
 		missingLabel: '<?php echo esc_js( __( 'Missing ALT', 'beepbeep-ai-alt-text-generator' ) ); ?>',

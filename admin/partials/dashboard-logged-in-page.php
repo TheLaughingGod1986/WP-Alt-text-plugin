@@ -13,6 +13,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-credit-reset.php';
+$bbai_credit_reset = \BeepBeepAI\AltTextGenerator\Credit_Reset::from_usage( (array) ( $bbai_usage_stats ?? array() ), time() );
+
 $bbai_li_state         = is_array( $bbai_li_state ?? null ) ? $bbai_li_state : [];
 $bbai_li_state_raw     = (string) ( $bbai_li_state['state'] ?? '' );
 $bbai_li_initial_json  = (string) wp_json_encode( $bbai_li_state );
@@ -366,7 +369,19 @@ $bbai_daily_button_attrs = static function ( array $action ): string {
 						number_format_i18n( $bbai_daily_limit )
 					) ); ?></strong>
 					<div class="bbai-daily-usage-meta">
-						<span><?php esc_html_e( 'Resets monthly', 'beepbeep-ai-alt-text-generator' ); ?></span>
+						<span>
+							<?php
+							if ( $bbai_credit_reset ) {
+								echo esc_html( sprintf(
+									/* translators: %s: date and time of the next monthly credit reset in UTC. */
+									__( 'Resets on %s UTC', 'beepbeep-ai-alt-text-generator' ),
+									wp_date( 'j M Y H:i', $bbai_credit_reset['timestamp'], new \DateTimeZone( 'UTC' ) )
+								) );
+							} else {
+								esc_html_e( 'Resets monthly', 'beepbeep-ai-alt-text-generator' );
+							}
+							?>
+						</span>
 						<span data-bbai-daily-usage-remaining="1"><?php echo esc_html( sprintf(
 							/* translators: %s: remaining monthly credit count. */
 							__( '%s remaining', 'beepbeep-ai-alt-text-generator' ),
@@ -374,11 +389,16 @@ $bbai_daily_button_attrs = static function ( array $action ): string {
 						) ); ?></span>
 				</div>
 				<div class="bbai-daily-meter bbai-daily-meter--<?php echo esc_attr( $bbai_daily_credit_state ); ?>"><span data-bbai-daily-usage-meter="1" style="width: <?php echo esc_attr( (string) $bbai_daily_usage_pct ); ?>%;"></span></div>
+				<?php if ( $bbai_credit_reset ) : ?>
+					<p class="bbai-daily-limit-note">
+						<a download="opptiai-credits.ics" href="data:text/calendar;charset=utf-8,<?php echo esc_attr( rawurlencode( $bbai_credit_reset['calendar'] ) ); ?>"><?php esc_html_e( 'Download calendar reminder (.ics)', 'beepbeep-ai-alt-text-generator' ); ?></a>
+					</p>
+				<?php endif; ?>
 				<?php if ( ! $bbai_daily_is_pro_plan ) : ?>
 					<?php
 					$bbai_free_limit_note = $bbai_daily_remaining <= 0
-						? __( 'You’ve used all 25 generations included in your plan this month.', 'beepbeep-ai-alt-text-generator' )
-						: __( 'Your plan allows up to 5 generations a day, out of your 25 credits each month.', 'beepbeep-ai-alt-text-generator' );
+						? __( 'You’ve used your monthly credits. You can still review and edit ALT text manually.', 'beepbeep-ai-alt-text-generator' )
+						: __( 'You can review and edit ALT text manually without using credits.', 'beepbeep-ai-alt-text-generator' );
 					?>
 					<p class="bbai-daily-limit-note" data-bbai-daily-limit-note="1" data-bbai-monthly-remaining="<?php echo esc_attr( (string) $bbai_daily_remaining ); ?>">
 						<?php echo esc_html( $bbai_free_limit_note ); ?>
@@ -403,7 +423,7 @@ $bbai_daily_button_attrs = static function ( array $action ): string {
 				<a class="bbai-daily-btn bbai-daily-btn--secondary" <?php echo $bbai_daily_button_attrs( $bbai_daily_rescan ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 					<span aria-hidden="true">↻</span><?php echo esc_html( $bbai_daily_rescan['label'] ); ?>
 				</a>
-				<a class="bbai-daily-btn bbai-daily-btn--upgrade" <?php echo $bbai_daily_button_attrs( $bbai_daily_upgrade ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+				<a class="bbai-daily-btn bbai-daily-btn--upgrade"<?php echo $bbai_daily_can_autopilot ? '' : ' data-bbai-free-only-prompt="1"'; ?> <?php echo $bbai_daily_button_attrs( $bbai_daily_upgrade ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 					<span aria-hidden="true">♛</span><?php echo esc_html( $bbai_daily_upgrade['label'] ); ?>
 				</a>
 			</div>

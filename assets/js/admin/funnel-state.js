@@ -654,10 +654,10 @@
                     ? 'You\u2019ve used all ' + formatCount(limit) + ' free generations'
                     : (creditState.isLow
                         ? (remaining === 1
-                            ? 'You\u2019re running low \u2014 1 free generation left'
+                            ? 'You\u2019re running low. 1 generation left'
                             : 'You\u2019re running low \u2014 ' + formatCount(remaining) + ' free generations left')
                         : (remaining === 1
-                            ? 'You have 1 free generation remaining'
+                            ? 'You have 1 generation remaining'
                             : 'You have ' + formatCount(remaining) + ' free generations remaining')))
                 : (creditState.isExhausted
                     ? 'You\u2019ve used all ' + formatCount(limit) + ' generations this cycle'
@@ -1075,7 +1075,7 @@
                 donutTone: getTrialCreditsRemaining(root) > 0 && getTrialCreditsRemaining(root) <= 2 ? 'problem' : 'neutral',
                 donutBackground: buildDonutGradient(counts),
                 title: getTrialCreditsRemaining(root) === 1
-                    ? '1 free generation left'
+                    ? '1 generation left'
                     : formatCount(getTrialCreditsRemaining(root)) + ' free generations left',
                 description: 'Run a quick scan, then use your free generations to fix missing ALT text before you run out.',
                 primaryAction: fixAction,

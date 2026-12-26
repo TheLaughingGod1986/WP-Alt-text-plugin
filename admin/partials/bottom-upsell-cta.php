@@ -41,9 +41,13 @@ $bbai_headline_override = isset($bbai_bottom_upsell_headline) && is_string($bbai
     ? $bbai_bottom_upsell_headline
     : '';
 $bbai_bottom_upsell_class = !empty($bbai_bottom_upsell_compact) ? ' bbai-bottom-upsell-cta--compact' : '';
+// Growth price from the same source as the upgrade modal (currency-aware). '' when unknown.
+$bbai_growth_price_label = ( class_exists('\BeepBeepAI\AltTextGenerator\Core') && method_exists('\BeepBeepAI\AltTextGenerator\Core', 'get_growth_price_label') )
+    ? \BeepBeepAI\AltTextGenerator\Core::get_growth_price_label()
+    : '';
 ?>
 
-<article class="bbai-bottom-upsell-cta bbai-mt-8<?php echo esc_attr($bbai_bottom_upsell_class); ?>" role="region" aria-labelledby="upgrade-headline">
+<article class="bbai-bottom-upsell-cta bbai-mt-8<?php echo esc_attr($bbai_bottom_upsell_class); ?>" role="region" aria-labelledby="upgrade-headline"<?php echo $bbai_is_free ? ' data-bbai-free-only-prompt="1"' : ''; ?>>
     <?php if ($bbai_is_free) : ?>
         <!-- FREE USERS: Upgrade to Growth -->
         <?php
@@ -130,10 +134,19 @@ $bbai_bottom_upsell_class = !empty($bbai_bottom_upsell_compact) ? ' bbai-bottom-
                             <strong class="bbai-upgrade-stat-value"><?php echo esc_html($bbai_days_to_reset_label); ?></strong>
                         </div>
 
-                        <button type="button" class="bbai-upgrade-cta bbai-cta-primary" data-action="show-upgrade-modal" aria-label="<?php esc_attr_e('Enable Auto-Optimisation – from £12.99/month', 'beepbeep-ai-alt-text-generator'); ?>">
+                        <button type="button" class="bbai-upgrade-cta bbai-cta-primary" data-action="show-upgrade-modal" aria-label="<?php echo esc_attr('' !== $bbai_growth_price_label ? sprintf(
+                            /* translators: %s: monthly price with currency symbol, e.g. £12.99 */
+                            __('Enable Auto-Optimisation – from %s/month', 'beepbeep-ai-alt-text-generator'),
+                            $bbai_growth_price_label
+                        ) : __('Enable Auto-Optimisation', 'beepbeep-ai-alt-text-generator')); ?>">
                             <?php esc_html_e('Enable Auto-Optimisation', 'beepbeep-ai-alt-text-generator'); ?>
                         </button>
-                        <p class="bbai-cta-microcopy"><?php esc_html_e('From £12.99/month · Cancel anytime', 'beepbeep-ai-alt-text-generator'); ?> · <a href="#" class="bbai-compare-link" data-action="show-upgrade-modal"><?php esc_html_e('View pricing', 'beepbeep-ai-alt-text-generator'); ?></a></p>
+                        <p class="bbai-cta-microcopy"><?php echo esc_html('' !== $bbai_growth_price_label ? sprintf(
+                            /* translators: %s: monthly price with currency symbol, e.g. £12.99 */
+                            __('From %s/month · Cancel anytime', 'beepbeep-ai-alt-text-generator'),
+                            $bbai_growth_price_label
+                        ) : __('Cancel anytime', 'beepbeep-ai-alt-text-generator')); ?> · <a href="#" class="bbai-compare-link" data-action="show-upgrade-modal"><?php esc_html_e('View pricing', 'beepbeep-ai-alt-text-generator'); ?></a></p>
+                        <p class="bbai-cta-microcopy"><?php esc_html_e('Use the same email as your OpptiAI account so your plan connects.', 'beepbeep-ai-alt-text-generator'); ?></p>
                     </div>
                 </div>
             </div>

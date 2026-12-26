@@ -30,7 +30,7 @@ $bbai_strip_growth_limit = 500; // Growth plan baseline for comparison.
     <!-- Current plan usage -->
     <div class="bbai-usage-strip__row">
         <div class="bbai-usage-strip__label">
-            <span class="bbai-usage-strip__plan-badge"><?php echo esc_html( $bbai_strip_plan ); ?></span>
+            <span class="bbai-usage-strip__plan-badge" data-bbai-plan-label-text><?php echo esc_html( $bbai_strip_plan ); ?></span>
             <span class="bbai-usage-strip__remaining">
                 <?php
                 echo esc_html(
