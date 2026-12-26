@@ -52,6 +52,9 @@ jobs:
           mkdir -p wp-content/mu-plugins
           cat > wp-content/mu-plugins/synthetic.php <<'PHP'
           <?php
+          add_action('delete_transient_bbai_usage_cache',function(){error_log('QA drop '.wp_debug_backtrace_summary());});
+          add_action('set_transient_bbai_usage_cache',function($v){error_log('QA update '.($v['used']??'n/a').' '.($v['source']??'none').' '.wp_debug_backtrace_summary());});
+          add_filter('transient_bbai_usage_cache',function($v){error_log('QA read '.($v['used']??'none').' '.($v['confirmed_reset_at']??'none').' '.wp_debug_backtrace_summary());return $v;});
           add_filter('pre_wp_mail', '__return_true');
           add_filter('pre_http_request', function($pre, $args, $url){
               $path = wp_parse_url($url,PHP_URL_PATH);
@@ -99,9 +102,10 @@ jobs:
               tab.goto(dashboard)
               link=tab.locator('a[download="opptiai-credits.ics"]:visible').first
               try:
-                  link.wait_for(timeout=15000)
+                  link.wait_for(timeout=6500)
               except:
-                  print(tab.locator('body').inner_text()[:1650])
+                  print(tab.locator('body').inner_text()[860:1320])
+                  print('\n'.join([l[:460] for l in open(os.environ['RUNNER_TEMP']+'/php.log') if 'QA ' in l][-28:]))
                   raise
               assert '00:00 UTC' in tab.locator('body').inner_text()
               with tab.expect_download(timeout=6000) as d:
