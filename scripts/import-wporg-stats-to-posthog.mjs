@@ -72,12 +72,20 @@ function toInt(value) {
 
 function buildEvents(pluginInfo, downloadsByDate) {
 	const now = new Date().toISOString();
+	if (!pluginInfo?.version || pluginInfo.slug !== slug) {
+		throw new Error(`Missing or mismatched plugin information for ${slug}`);
+	}
+	if (!downloadsByDate || !Object.keys(downloadsByDate).length ||
+		Object.entries(downloadsByDate).some(([date, value]) =>
+			!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d+$/.test(String(value)))) {
+		throw new Error(`Missing or malformed daily download counts for ${slug}`);
+	}
 	const downloadedTotal = toInt(pluginInfo.downloaded);
 	const activeInstalls = toInt(pluginInfo.active_installs);
 	const pluginVersion = String(pluginInfo.version || '');
 	const lastUpdated = String(pluginInfo.last_updated || '');
 	const downloadRows = Object.entries(downloadsByDate || {})
-		.filter(([date]) => !afterDate || date > afterDate)
+		.filter(([date]) => date < now.slice(0, 10) && (!afterDate || date > afterDate))
 		.sort(([a], [b]) => a.localeCompare(b))
 		.map(([date, downloads]) => ({
 			event: 'wporg_downloads_daily',
