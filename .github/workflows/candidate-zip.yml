@@ -1,0 +1,30 @@
+name: Candidate ZIP validation
+on:
+  pull_request:
+  push:
+    branches: ['qa/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and inspect candidate archive
+        run: |
+          bash scripts/build-plugin-zip.bash "$RUNNER_TEMP/candidate.zip"
+          zip="$RUNNER_TEMP/candidate.zip"
+          unzip -t "$zip"
+          unzip -Z1 "$zip" > "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'beepbeep-ai-alt-text-generator/beepbeep-ai-alt-text-generator.php' "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'beepbeep-ai-alt-text-generator/readme.txt' "$RUNNER_TEMP/zip-files.txt"
+          grep -Fx 'beepbeep-ai-alt-text-generator/uninstall.php' "$RUNNER_TEMP/zip-files.txt"
+          if grep -Ev '^beepbeep-ai-alt-text-generator/' "$RUNNER_TEMP/zip-files.txt"; then
+            echo "Unexpected top-level archive entry"
+            exit 1
+          fi
+          if grep -Ei '(^|/)([.]git|[.]env([.]|$)|node_modules|tests|docs|AGENTS[.]md|HANDOVER[^/]*[.]md|COPY-FOR-MARKETING[.]md)(/|$)' "$RUNNER_TEMP/zip-files.txt"; then
+            echo "Release candidate contains development-only files"
+            exit 1
+          fi
