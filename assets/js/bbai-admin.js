@@ -2675,7 +2675,7 @@
             ));
         }
         if (!isDaily) {
-            parts.push(__('Your allowance resets at the start of next month.', 'beepbeep-ai-alt-text-generator'));
+            parts.push(__('Your credits renew monthly. You can still review and edit ALT text manually.', 'beepbeep-ai-alt-text-generator'));
         }
         return {
             title: isDaily
@@ -3852,7 +3852,7 @@
         }
 
         var baseMessage = isDailyLimit
-            ? __("You have used today's five free ALT text generations.", 'beepbeep-ai-alt-text-generator')
+            ? __("You have reached today's ALT text generation limit.", 'beepbeep-ai-alt-text-generator')
             : (mappedError && mappedError.dialogMessage) ||
             __('You have reached your current credit limit for ALT text generation.', 'beepbeep-ai-alt-text-generator');
         var quotaResetMeta = getQuotaResetMeta(usage);
@@ -3865,7 +3865,7 @@
             ? (
                 monthlyRemainingNow !== null && monthlyRemainingNow > 0
                     ? sprintf(
-                        __("That's your daily limit of 5 generations. You still have %d of your monthly credits left. They become available again tomorrow, or upgrade to continue now.", 'beepbeep-ai-alt-text-generator'),
+                        __("You have reached your daily limit. You have %d monthly credits left. You can try again tomorrow.", 'beepbeep-ai-alt-text-generator'),
                         monthlyRemainingNow
                     )
                     : __('Your daily allowance refreshes automatically tomorrow. Upgrade to continue generating before it refreshes.', 'beepbeep-ai-alt-text-generator')
@@ -3916,11 +3916,11 @@
                     }
                     if (monthlyRemainingNow !== null && monthlyRemainingNow > 0) {
                         usageNote.textContent = sprintf(
-                            __("Daily limit reached for today (5/day). %d monthly credits still left. Your daily limit resets tomorrow.", 'beepbeep-ai-alt-text-generator'),
+                            __("Daily limit reached. You have %d monthly credits left. You can try again tomorrow.", 'beepbeep-ai-alt-text-generator'),
                             monthlyRemainingNow
                         );
                     } else {
-                        usageNote.textContent = __('You’ve used all 25 generations included in your plan this month.', 'beepbeep-ai-alt-text-generator');
+                        usageNote.textContent = __('You’ve reached a generation limit. You can still review and edit ALT text manually.', 'beepbeep-ai-alt-text-generator');
                     }
                 }
                 var creditCopy = document.querySelector('[data-bbai-daily-credit-copy="1"]');

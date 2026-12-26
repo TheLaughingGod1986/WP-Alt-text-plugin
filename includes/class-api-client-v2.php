@@ -1856,6 +1856,7 @@ class API_Client_V2 {
 					'limit'             => $limit,
 					'plan'              => $api_data['plan'] ?? $api_data['plan_type'] ?? 'free',
 					'plan_type'         => $api_data['plan_type'] ?? $api_data['plan'] ?? 'free',
+					'confirmed_reset_at' => $api_data['reset_date'] ?? $api_data['resetDate'] ?? null,
 					'resetDate'         => $api_data['resetDate'] ?? $api_data['reset_date'] ?? '',
 					'reset_date'        => $api_data['reset_date'] ?? $api_data['resetDate'] ?? '',
 					'credits_used'      => $used,

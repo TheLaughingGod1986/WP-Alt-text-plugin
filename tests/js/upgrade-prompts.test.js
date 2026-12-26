@@ -119,7 +119,7 @@ describe('limit-hit screen copy', () => {
     });
 
     test('body is the count sentence then the reset sentence, singular and plural', () => {
-        const reset = 'Your allowance resets at the start of next month.';
+        const reset = 'Your credits renew monthly. You can still review and edit ALT text manually.';
         expect(api.bbaiBuildLimitHitCopy(false, 12).body).toBe('12 images on this site still need alt text. A paid plan covers the rest. ' + reset);
         expect(api.bbaiBuildLimitHitCopy(true, 1).body).toBe('1 image on this site still needs alt text. A paid plan covers the rest.');
     });
@@ -127,19 +127,19 @@ describe('limit-hit screen copy', () => {
     test('the daily screen never shows the monthly reset sentence', () => {
         for (const n of [12, 1, 0, null]) {
             const copy = api.bbaiBuildLimitHitCopy(true, n);
-            expect(copy.body).not.toContain('resets at the start of next month');
+            expect(copy.body).not.toContain('renew monthly');
             expect(copy.title).toBe("You've reached today's limit");
             expect(copy.button).toBe('See plans');
             expect(copy.note).toBe('Use the same email as your OpptiAI account so your plan connects.');
         }
         expect(api.bbaiBuildLimitHitCopy(true, 12).body).toBe('12 images on this site still need alt text. A paid plan covers the rest.');
-        expect(api.bbaiBuildLimitHitCopy(false, 12).body).toContain('Your allowance resets at the start of next month.');
+        expect(api.bbaiBuildLimitHitCopy(false, 12).body).toContain('Your credits renew monthly. You can still review and edit ALT text manually.');
     });
 
     test('an unknown or zero count drops the count sentence and never prints a number', () => {
         for (const n of [0, null, undefined, 'abc', -3]) {
             const body = api.bbaiBuildLimitHitCopy(false, n).body;
-            expect(body).toBe('Your allowance resets at the start of next month.');
+            expect(body).toBe('Your credits renew monthly. You can still review and edit ALT text manually.');
             expect(body).not.toMatch(/\d/);
         }
     });
@@ -380,4 +380,13 @@ describe('one upgrade button when credits are used up', () => {
         expect(block).toContain("applyActionButton($primaryAction, ctaConfig.secondary || null");
         expect(block).toContain("applyActionButton($secondaryAction, null");
     });
+});
+
+test('dashboard and both shipped scripts avoid fixed wallet sizes in limit copy', () => {
+    for (const source of [admin, adminMin, read('admin/partials/dashboard-logged-in-page.php')]) {
+        expect(source).not.toContain('used all 25 generations included');
+        expect(source).not.toContain('5 generations a day, out of your 25 credits');
+        expect(source).not.toContain('Daily limit reached for today (5/day)');
+        expect(source).not.toContain('resets at the start of next month');
+    }
 });
