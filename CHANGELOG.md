@@ -4,7 +4,11 @@ All notable changes to this plugin are documented in this file.
 
 The format is loosely based on Keep a Changelog, but optimized for internal release notes.
 
-### 4.6.149 - 2026-12-10
+### 4.6.149 - Unreleased
+
+- Preserve the backend credit balance on the first dashboard visit.
+- Show the confirmed reset time in UTC and offer a calendar download.
+- Let administrators request or cancel a single reminder through their WordPress site.
 
 - Clearer upgrade options when you reach your limit.
 - Shows how many images still need alt text after each run.
