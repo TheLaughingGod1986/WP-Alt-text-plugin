@@ -1,0 +1,129 @@
+name: Smart Resume WordPress QA
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'admin/partials/dashboard-logged-in-page.php'
+      - 'includes/class-dashboard-resume.php'
+      - 'tests/e2e/smart-resume*'
+      - 'tests/phpunit/DashboardResumeTest.php'
+      - '.github/workflows/smart-resume-qa.yml'
+      - 'scripts/build-plugin-zip.bash'
+
+permissions:
+  contents: read
+
+jobs:
+  wordpress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: local-qa-root-only
+          MYSQL_DATABASE: smart_resume_qa
+          MYSQL_USER: wpqa
+          MYSQL_PASSWORD: local-qa-db-only
+        ports:
+          - 33060:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      BBAI_QA_WP_PATH: ${{ runner.temp }}/smart-resume-wordpress
+      BBAI_QA_BASE_URL: http://127.0.0.1:8888
+      BBAI_QA_ADMIN_USER: qa-admin
+      BBAI_QA_ADMIN_PASSWORD: isolated-local-fixture-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 243d7cdf6fb7e355dd874d548382c2a0641498f1
+          path: published-baseline
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          coverage: none
+          extensions: mysqli, gd, zip
+          tools: wp-cli
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Build clean candidate and approved published baseline
+        run: |
+          bash scripts/build-plugin-zip.bash "$RUNNER_TEMP/candidate.zip"
+          (cd published-baseline && bash scripts/build-plugin-zip.bash "$RUNNER_TEMP/published.zip")
+          unzip -tq "$RUNNER_TEMP/candidate.zip"
+          python3 - <<'PY'
+          import hashlib, os, pathlib, stat, zipfile
+          root = pathlib.Path(os.environ["RUNNER_TEMP"])
+          def inventory(path):
+              files = {}
+              with zipfile.ZipFile(path) as z:
+                  for item in z.infolist():
+                      p = pathlib.PurePosixPath(item.filename)
+                      assert p.parts and p.parts[0] == 'beepbeep-ai-alt-text-generator'
+                      assert '..' not in p.parts and not p.is_absolute()
+                      assert not stat.S_ISLNK(item.external_attr >> 16)
+                      assert not any(x in ('.git','.github','.claude','.cursor','node_modules','tests','scripts','docs','published-baseline') or x.startswith('.env') for x in p.parts[1:])
+                      if not item.is_dir():
+                          files[str(pathlib.PurePosixPath(*p.parts[1:]))] = hashlib.sha256(z.read(item)).hexdigest()
+              return files
+          before = inventory(root / 'published.zip')
+          after = inventory(root / 'candidate.zip')
+          changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+          (root / 'release-diff.txt').write_text('\n'.join(changed) + '\n')
+          print('Candidate files:', len(after))
+          print('Runtime diff against approved 4.6.149 package:')
+          print('\n'.join(changed))
+          expected = ['admin/partials/dashboard-logged-in-page.php', 'includes/class-dashboard-resume.php']
+          assert changed == expected, f'Unexpected runtime package changes: {changed}'
+          with zipfile.ZipFile(root / 'candidate.zip') as z:
+              (root / 'zip-contents.txt').write_text('\n'.join(z.namelist()) + '\n')
+              z.extractall(root / 'candidate')
+          PY
+          find "$RUNNER_TEMP/candidate" -name '*.php' -print0 | xargs -0 -r -n1 php -l > "$RUNNER_TEMP/php-lint.txt"
+      - name: Install isolated WordPress from candidate ZIP
+        run: |
+          mkdir -p "$BBAI_QA_WP_PATH"
+          wp core download --path="$BBAI_QA_WP_PATH" --version=6.9 --quiet
+          wp config create --path="$BBAI_QA_WP_PATH" --dbname=smart_resume_qa --dbuser=wpqa --dbpass=local-qa-db-only --dbhost=127.0.0.1:33060
+          wp config set WP_ENVIRONMENT_TYPE local --path="$BBAI_QA_WP_PATH"
+          wp config set WP_LOCAL_DEV true --raw --path="$BBAI_QA_WP_PATH"
+          wp config set WP_HTTP_BLOCK_EXTERNAL true --raw --path="$BBAI_QA_WP_PATH"
+          wp config set DISABLE_WP_CRON true --raw --path="$BBAI_QA_WP_PATH"
+          wp config set BBAI_QA_ISOLATED true --raw --path="$BBAI_QA_WP_PATH"
+          wp core install --path="$BBAI_QA_WP_PATH" --url="$BBAI_QA_BASE_URL" --title="Isolated Smart Resume QA" --admin_user="$BBAI_QA_ADMIN_USER" --admin_password="$BBAI_QA_ADMIN_PASSWORD" --admin_email=qa@example.invalid --skip-email
+          wp plugin install "$RUNNER_TEMP/candidate.zip" --activate --path="$BBAI_QA_WP_PATH"
+          wp option update bbai_smart_resume_qa_instance yes --path="$BBAI_QA_WP_PATH"
+          php -S 127.0.0.1:8888 -t "$BBAI_QA_WP_PATH" > "$RUNNER_TEMP/wp-server.log" 2>&1 &
+          for attempt in {1..40}; do
+            if curl -fsS "$BBAI_QA_BASE_URL/wp-login.php" >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Install browser test dependencies
+        run: |
+          npm ci --ignore-scripts
+          npx playwright install --with-deps chromium
+      - name: Test desktop and mobile dashboard in WordPress
+        run: npx playwright test tests/e2e/smart-resume.spec.ts --reporter=list
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smart-resume-qa-evidence
+          path: |
+            test-results/
+            ${{ runner.temp }}/release-diff.txt
+            ${{ runner.temp }}/zip-contents.txt
+            ${{ runner.temp }}/php-lint.txt
+          if-no-files-found: warn
+          retention-days: 7
