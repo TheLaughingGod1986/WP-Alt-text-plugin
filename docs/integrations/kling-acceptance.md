@@ -20,3 +20,11 @@ This draft is intentionally not connected to the plugin bootstrap and must not b
 6. Desktop/mobile, keyboard and screen-reader QA, WordPress Plugin Check, privacy and external service readme disclosures, clean ZIP diff, full regression. Do not include this draft in any public plugin release until acceptance is complete.
 
 No partner credentials, private email correspondence, account details or signed URLs belong in source, fixtures, screenshots or logs.
+
+## OAuth and read-only transport prototype
+
+The fixed-origin adapter now validates Kling's resource and authorization metadata, performs public-client dynamic registration, creates a PKCE authorization URL with the resource indicator, exchanges a state-matched code, refreshes tokens (including rotation), and supports revocation. None of these methods are registered as WordPress routes. Server-side registration persistence, encrypted user/site-bound token storage, one-time state consumption, session binding, locking, and explicit opt-in still must be implemented before the OAuth workflow can run in a browser.
+
+The read-only MCP adapter supports the 2025 handshake-based protocol with JSON and complete bounded SSE responses. It negotiates a supported protocol version, forwards the provider session ID and headers, and only allows capability discovery, balance lookup and task queries. The later stateless MCP protocol is not yet supported. Validate the actual server protocol and tool result schema in isolated authenticated QA; an unsupported server version is a stop condition. Stream interruptions, HTTP errors and RPC errors fail closed; server-request interactions and stream resumption are not implemented. There is deliberately no chargeable tool dispatch. Unit tests use entirely synthetic responses and never contact Kling.
+
+Reference: [2025-11-25 MCP transport](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports), [authorization](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization), [Kling resource metadata](https://kling.ai/.well-known/oauth-protected-resource/mcp/plugin) and [authorization metadata](https://kling.ai/auth/.well-known/oauth-authorization-server).
