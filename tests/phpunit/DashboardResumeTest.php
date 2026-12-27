@@ -103,7 +103,7 @@ final class DashboardResumeTest extends TestCase {
 
 	public function test_template_renders_bounded_generation_and_credit_free_edits(): void {
 		$out = $this->dashboard_actions( 30, 3, 5, 'remote_usage' );
-		$this->assertSame( 'Generate ALT text for up to 5 images', $out['bbai_daily_primary']['label'] );
+		$this->assertSame( 'Generate up to 5 images', $out['bbai_daily_primary']['label'] );
 		$this->assertSame( 5, $out['bbai_daily_primary']['bulk_limit'] );
 		$this->assertSame( 'generate-missing', $out['bbai_daily_primary']['action'] );
 		$this->assertSame( 'navigate', $out['bbai_daily_secondary']['action'] );

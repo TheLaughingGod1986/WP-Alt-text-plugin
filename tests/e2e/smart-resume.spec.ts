@@ -63,7 +63,7 @@ test('partial credits: bounded CTA and direct missing-library route on desktop a
   await page.setViewportSize({ width: 1440, height: 1000 });
   await login(page);
   await dashboard(page, 10);
-  await expect(primary(page)).toContainText('Generate ALT text for up to 3 images');
+  await expect(primary(page)).toContainText('Generate up to 3 images');
   await expect(primary(page)).toHaveAttribute('data-bbai-bulk-limit', '3');
   await expect(primary(page)).toHaveAttribute('data-action', 'generate-missing');
   await expect(secondary(page)).toContainText('Edit missing ALT text');
@@ -100,7 +100,7 @@ test('returning user: saved images reduce the next pass; new credits are recogni
   // Model successful saves using WordPress' real attachment metadata, not an AI call.
   seed(7, 25);
   await dashboard(page, 7);
-  await expect(primary(page)).toContainText('Generate ALT text for up to 7 images');
+  await expect(primary(page)).toContainText('Generate up to 7 images');
   await expect(primary(page)).toHaveAttribute('data-bbai-bulk-limit', '7');
   await visibleWithoutClipping(page);
   await page.screenshot({ path: info.outputPath('returning-desktop.png'), fullPage: true });

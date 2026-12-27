@@ -213,7 +213,7 @@ $bbai_daily_primary = $bbai_daily_complete
 				? __( 'Generate next batch', 'beepbeep-ai-alt-text-generator' )
 				: sprintf(
 					/* translators: %s: maximum number of images in the next generation batch. */
-					_n( 'Generate ALT text for up to %s image', 'Generate ALT text for up to %s images', $bbai_daily_resume['batch'], 'beepbeep-ai-alt-text-generator' ),
+					_n( 'Generate up to %s image', 'Generate up to %s images', $bbai_daily_resume['batch'], 'beepbeep-ai-alt-text-generator' ),
 					number_format_i18n( $bbai_daily_resume['batch'] )
 				) )
 			: sprintf(

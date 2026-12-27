@@ -6,6 +6,7 @@ on:
     paths:
       - 'admin/partials/dashboard-logged-in-page.php'
       - 'includes/class-dashboard-resume.php'
+      - 'assets/css/features/dashboard/dashboard-composition.css'
       - 'tests/e2e/smart-resume*'
       - 'tests/phpunit/DashboardResumeTest.php'
       - '.github/workflows/smart-resume-qa.yml'
@@ -85,7 +86,7 @@ jobs:
           print('Candidate files:', len(after))
           print('Runtime diff against approved 4.6.149 package:')
           print('\n'.join(changed))
-          expected = ['admin/partials/dashboard-logged-in-page.php', 'includes/class-dashboard-resume.php']
+          expected = ['admin/partials/dashboard-logged-in-page.php', 'assets/css/features/dashboard/dashboard-composition.css', 'includes/class-dashboard-resume.php']
           assert changed == expected, f'Unexpected runtime package changes: {changed}'
           with zipfile.ZipFile(root / 'candidate.zip') as z:
               (root / 'zip-contents.txt').write_text('\n'.join(z.namelist()) + '\n')
