@@ -455,6 +455,23 @@ body.toplevel_page_bbai.bbai-dashboard .bbai-daily-btn {
     white-space: nowrap;
 }
 
+/* The next-pass label is translated and may include a large batch count.
+ * Allow the two hero actions to wrap without clipping at narrower widths. */
+body.toplevel_page_bbai.bbai-dashboard .bbai-daily-hero-actions .bbai-daily-btn {
+    min-width: 0;
+    height: auto;
+    min-height: 44px;
+    padding: 10px 14px;
+    line-height: 1.3;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+body.toplevel_page_bbai.bbai-dashboard .bbai-daily-hero-actions .bbai-daily-btn > span[aria-hidden="true"] {
+    flex: 0 0 auto;
+}
+
 body.toplevel_page_bbai.bbai-dashboard .bbai-daily-btn:hover,
 body.toplevel_page_bbai.bbai-dashboard .bbai-daily-btn:focus {
     text-decoration: none;

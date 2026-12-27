@@ -14,6 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-credit-reset.php';
+require_once BEEPBEEP_AI_PLUGIN_DIR . 'includes/class-dashboard-resume.php';
 $bbai_credit_reset = \BeepBeepAI\AltTextGenerator\Credit_Reset::from_usage( (array) ( $bbai_usage_stats ?? array() ), time() );
 
 $bbai_li_state         = is_array( $bbai_li_state ?? null ) ? $bbai_li_state : [];
@@ -47,6 +48,14 @@ $bbai_daily_strip_mod  = 'complete' === $bbai_daily_focus ? 'bbai-daily-optimise
 	} elseif ( $bbai_daily_usage_pct >= 70 || $bbai_daily_remaining_pct <= 30 ) {
 		$bbai_daily_credit_state = 'low';
 	}
+// A local fallback is not proof of the shared account balance. Use a conservative
+// batch bound without promising a specific quantity; the existing server gates still apply.
+$bbai_daily_resume = \BeepBeepAI\AltTextGenerator\Dashboard_Resume::for_missing(
+	$bbai_daily_missing,
+	$bbai_dashboard_root_credits_left ?? null,
+	(string) ( $bbai_usage_stats['source'] ?? '' )
+);
+$bbai_daily_can_generate = $bbai_daily_resume['batch'] > 0;
 $bbai_daily_autopilot_label = __( 'Enable Autopilot', 'beepbeep-ai-alt-text-generator' );
 $bbai_daily_library_url = $bbai_library_url ?? admin_url( 'admin.php?page=bbai-library' );
 $bbai_daily_anchor_url = static function ( string $url ): string {
@@ -148,18 +157,26 @@ $bbai_daily_review_phrase = sprintf(
 	_n( '%s image needs review', '%s images need review', $bbai_daily_review, 'beepbeep-ai-alt-text-generator' ),
 	number_format_i18n( $bbai_daily_review )
 );
-$bbai_daily_queue_sentence = $bbai_daily_missing > 0
-	? sprintf(
+if ( $bbai_daily_missing > 0 && $bbai_daily_review > 0 ) {
+	$bbai_daily_queue_sentence = sprintf(
 		/* translators: 1: missing count, 2: ready-for-review phrase. */
 		_n( '%1$s image needs ALT text and %2$s.', '%1$s images need ALT text and %2$s.', $bbai_daily_missing, 'beepbeep-ai-alt-text-generator' ),
 		number_format_i18n( $bbai_daily_missing ),
 		$bbai_daily_review_phrase
-	)
-	: sprintf(
+	);
+} elseif ( $bbai_daily_missing > 0 ) {
+	$bbai_daily_queue_sentence = sprintf(
+		/* translators: %s: missing image count. */
+		_n( '%s image needs ALT text.', '%s images need ALT text.', $bbai_daily_missing, 'beepbeep-ai-alt-text-generator' ),
+		number_format_i18n( $bbai_daily_missing )
+	);
+} else {
+	$bbai_daily_queue_sentence = sprintf(
 		/* translators: %s: review count. */
 		_n( '%s image needs review.', '%s images need review.', $bbai_daily_review, 'beepbeep-ai-alt-text-generator' ),
 		number_format_i18n( $bbai_daily_review )
 	);
+}
 $bbai_daily_strip_title = $bbai_daily_complete
 	? __( "You're 100% optimised", 'beepbeep-ai-alt-text-generator' )
 	: ( 'review' === $bbai_daily_focus ? __( 'Review queue ready', 'beepbeep-ai-alt-text-generator' ) : __( 'Today’s pass needs attention', 'beepbeep-ai-alt-text-generator' ) );
@@ -174,6 +191,16 @@ $bbai_daily_coverage_pill = $bbai_daily_complete
 		(string) $bbai_daily_pct
 	);
 
+$bbai_daily_resume_note = __( 'Generate ALT text, then review the suggestions.', 'beepbeep-ai-alt-text-generator' );
+if ( 'manual' === $bbai_daily_resume['mode'] ) {
+	$bbai_daily_resume_note = __( 'Your current credits are used up. Edit ALT text manually, or return when credits renew.', 'beepbeep-ai-alt-text-generator' );
+} elseif ( 'unknown' === $bbai_daily_resume['mode'] ) {
+	$bbai_daily_resume_note = __( 'Your credit balance could not be confirmed. Edit ALT text manually, or refresh the dashboard before generating.', 'beepbeep-ai-alt-text-generator' );
+} elseif ( 'estimate' === $bbai_daily_resume['mode'] ) {
+	$bbai_daily_resume_note = __( 'Your credit balance may be out of date. Generation is limited by available credits; unfinished images stay in your library.', 'beepbeep-ai-alt-text-generator' );
+} elseif ( $bbai_daily_resume['deferred'] > 0 ) {
+	$bbai_daily_resume_note = __( 'Unfinished images stay in your library for your next pass.', 'beepbeep-ai-alt-text-generator' );
+}
 $bbai_daily_primary = $bbai_daily_complete
 	? [
 		'label'  => __( 'Add new images', 'beepbeep-ai-alt-text-generator' ),
@@ -182,11 +209,13 @@ $bbai_daily_primary = $bbai_daily_complete
 	]
 	: [
 		'label'       => $bbai_daily_missing > 0
-			? sprintf(
-				/* translators: %s: missing image count */
-				_n( 'Generate ALT text for %s image', 'Generate ALT text for %s images', $bbai_daily_missing, 'beepbeep-ai-alt-text-generator' ),
-				number_format_i18n( $bbai_daily_missing )
-			)
+			? ( 'estimate' === $bbai_daily_resume['mode']
+				? __( 'Generate next batch', 'beepbeep-ai-alt-text-generator' )
+				: sprintf(
+					/* translators: %s: maximum number of images in the next generation batch. */
+					_n( 'Generate up to %s image', 'Generate up to %s images', $bbai_daily_resume['batch'], 'beepbeep-ai-alt-text-generator' ),
+					number_format_i18n( $bbai_daily_resume['batch'] )
+				) )
 			: sprintf(
 				/* translators: %s: review image count */
 				_n( 'Review %s image', 'Review %s images', $bbai_daily_review, 'beepbeep-ai-alt-text-generator' ),
@@ -196,27 +225,36 @@ $bbai_daily_primary = $bbai_daily_complete
 		'action'      => $bbai_daily_missing > 0 ? 'generate-missing' : 'navigate',
 		'bbai_action' => $bbai_daily_missing > 0 ? 'generate_missing' : '',
 		'busy_label'  => $bbai_daily_missing > 0 ? __( 'Generating ALT text…', 'beepbeep-ai-alt-text-generator' ) : '',
+		'bulk_limit'  => $bbai_daily_resume['batch'],
 	];
 
-if ( $bbai_daily_missing > 0 && $bbai_daily_remaining <= 0 ) {
+if ( $bbai_daily_missing > 0 && ! $bbai_daily_can_generate ) {
 	$bbai_daily_primary = [
-		'label'  => __( 'Upgrade to continue generating', 'beepbeep-ai-alt-text-generator' ),
-		'href'   => '#',
-		'action' => 'show-upgrade-modal',
+		'label'  => __( 'Edit missing ALT text', 'beepbeep-ai-alt-text-generator' ),
+		'href'   => $bbai_daily_missing_library_url,
+		'action' => 'navigate',
 	];
 }
 
-$bbai_daily_secondary = $bbai_daily_complete
-	? [
-		'label'  => __( 'View library status', 'beepbeep-ai-alt-text-generator' ),
-		'href'   => $bbai_daily_status_library_url,
-		'action' => 'navigate',
-	]
-	: [
-		'label'  => __( 'View library status', 'beepbeep-ai-alt-text-generator' ),
-		'href'   => $bbai_daily_status_library_url,
-		'action' => 'navigate',
-	];
+$bbai_daily_secondary = [
+	'label'  => __( 'View library status', 'beepbeep-ai-alt-text-generator' ),
+	'href'   => $bbai_daily_status_library_url,
+	'action' => 'navigate',
+];
+if ( $bbai_daily_missing > 0 ) {
+	// Keep a credit-free route accessible even if the live generation CTA becomes locked.
+	$bbai_daily_secondary = $bbai_daily_can_generate
+		? [
+			'label'  => __( 'Edit missing ALT text', 'beepbeep-ai-alt-text-generator' ),
+			'href'   => $bbai_daily_missing_library_url,
+			'action' => 'navigate',
+		]
+		: [
+			'label'  => $bbai_daily_review > 0 ? __( 'Review AI suggestions', 'beepbeep-ai-alt-text-generator' ) : __( 'View all images', 'beepbeep-ai-alt-text-generator' ),
+			'href'   => $bbai_daily_review > 0 ? $bbai_daily_review_library_url : $bbai_daily_library_url,
+			'action' => 'navigate',
+		];
+}
 
 $bbai_daily_rescan = [
 	'label'      => __( 'Re-scan library', 'beepbeep-ai-alt-text-generator' ),
@@ -240,6 +278,9 @@ $bbai_daily_button_attrs = static function ( array $action ): string {
 	if ( ! empty( $action['bbai_action'] ) ) {
 		$attrs[] = 'data-bbai-action="' . esc_attr( (string) $action['bbai_action'] ) . '"';
 		$attrs[] = 'data-bbai-generation-action="1"';
+	}
+	if ( ! empty( $action['bulk_limit'] ) && 'generate-missing' === ( $action['action'] ?? '' ) ) {
+		$attrs[] = 'data-bbai-bulk-limit="' . esc_attr( (string) $action['bulk_limit'] ) . '"';
 	}
 	if ( ! empty( $action['busy_label'] ) ) {
 		$attrs[] = 'data-busy-label="' . esc_attr( (string) $action['busy_label'] ) . '"';
@@ -285,18 +326,14 @@ $bbai_daily_button_attrs = static function ( array $action ): string {
 				<div class="bbai-daily-hero-copy">
 					<p class="bbai-daily-badge" data-bbai-daily-badge="1"><?php echo esc_html( $bbai_daily_complete ? __( 'All optimised', 'beepbeep-ai-alt-text-generator' ) : __( 'Today’s pass', 'beepbeep-ai-alt-text-generator' ) ); ?></p>
 					<h2 id="bbai-daily-hero-title" class="bbai-daily-hero-title" data-bbai-daily-title="1">
-						<?php echo esc_html( $bbai_daily_complete ? __( 'Your media library is fully optimised', 'beepbeep-ai-alt-text-generator' ) : ( 'review' === $bbai_daily_focus ? __( 'Review AI suggestions', 'beepbeep-ai-alt-text-generator' ) : __( 'Finish today’s image ALT pass', 'beepbeep-ai-alt-text-generator' ) ) ); ?>
+						<?php echo esc_html( $bbai_daily_complete ? __( 'Your media library is fully optimised', 'beepbeep-ai-alt-text-generator' ) : ( 'review' === $bbai_daily_focus ? __( 'Review AI suggestions', 'beepbeep-ai-alt-text-generator' ) : __( 'Continue your ALT text pass', 'beepbeep-ai-alt-text-generator' ) ) ); ?>
 					</h2>
 					<p class="bbai-daily-hero-text" data-bbai-daily-copy="1">
 						<?php
 						echo esc_html(
 							$bbai_daily_complete
 								? __( 'Everything is accessible, SEO-ready, and performing at its best.', 'beepbeep-ai-alt-text-generator' )
-								: sprintf(
-									/* translators: %s: queue sentence. */
-									__( '%s Clear the queue in one focused pass.', 'beepbeep-ai-alt-text-generator' ),
-									$bbai_daily_queue_sentence
-								)
+								: ( $bbai_daily_missing > 0 ? $bbai_daily_queue_sentence . ' ' . $bbai_daily_resume_note : $bbai_daily_queue_sentence )
 						);
 						?>
 					</p>
@@ -312,8 +349,8 @@ $bbai_daily_button_attrs = static function ( array $action ): string {
 			</div>
 
 			<div class="bbai-daily-hero-actions">
-				<a class="bbai-daily-btn bbai-daily-btn--primary<?php echo $bbai_daily_missing > 0 && $bbai_daily_remaining <= 0 ? ' bbai-daily-btn--premium-gated' : ''; ?>" data-bbai-daily-primary-cta="1" <?php echo $bbai_daily_button_attrs( $bbai_daily_primary ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
-					<span aria-hidden="true"><?php echo esc_html( $bbai_daily_missing > 0 && $bbai_daily_remaining <= 0 ? '🔒' : ( $bbai_daily_missing > 0 ? '☁' : '✓' ) ); ?></span><?php echo esc_html( $bbai_daily_primary['label'] ); ?>
+				<a class="bbai-daily-btn bbai-daily-btn--primary" data-bbai-daily-primary-cta="1" <?php echo $bbai_daily_button_attrs( $bbai_daily_primary ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+					<span aria-hidden="true"><?php echo esc_html( $bbai_daily_can_generate ? '☁' : '✓' ); ?></span><?php echo esc_html( $bbai_daily_primary['label'] ); ?>
 				</a>
 				<a class="bbai-daily-btn bbai-daily-btn--secondary" data-bbai-daily-secondary-cta="1" <?php echo $bbai_daily_button_attrs( $bbai_daily_secondary ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 					<span aria-hidden="true">□</span><?php echo esc_html( $bbai_daily_secondary['label'] ); ?>
