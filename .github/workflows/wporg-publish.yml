@@ -34,6 +34,11 @@ jobs:
             version: '1.0.33'
             main: beepbeep-titles.php
     steps:
+      - name: Install Subversion
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends subversion
+          svn --version --quiet
       - uses: actions/checkout@v4
         with:
           repository: ${{ matrix.repo }}
@@ -96,10 +101,35 @@ jobs:
               z.extractall(pathlib.Path(os.environ['RUNNER_TEMP']) / 'package')
           PY
           find "$RUNNER_TEMP/package/$SLUG" -name '*.php' -print0 | xargs -0 -r -n1 php -l
-          # Compare to the currently published trunk before any write.
-          svn export --quiet "https://plugins.svn.wordpress.org/$SLUG/trunk" "$RUNNER_TEMP/previous"
+          # Compare with the actual stable release and preflight both tags before any write.
+          url="https://plugins.svn.wordpress.org/$SLUG"
+          svn cat "$url/trunk/readme.txt" > "$RUNNER_TEMP/live-readme.txt"
+          current=$(sed -n 's/^Stable tag:[[:space:]]*//p' "$RUNNER_TEMP/live-readme.txt" | head -n1 | tr -d '\r')
+          python3 - "$current" "$VERSION" <<'PY'
+          import re,sys
+          current,target=sys.argv[1:]
+          assert re.fullmatch(r'\d+(\.\d+)+', current), 'Unexpected live stable tag'
+          assert tuple(map(int,target.split('.'))) >= tuple(map(int,current.split('.'))), 'Refusing rollback'
+          PY
+          svn ls "$url/tags" > "$RUNNER_TEMP/tags.txt"
+          grep -Fxq "$current/" "$RUNNER_TEMP/tags.txt"
+          svn export --quiet --ignore-externals "$url/tags/$current" "$RUNNER_TEMP/previous"
           diff -qr "$RUNNER_TEMP/previous" "$RUNNER_TEMP/package/$SLUG" > "$RUNNER_TEMP/release-diff.txt" || test "$?" = 1
+          echo "Release diff from stable tag $current to $VERSION:"
           cat "$RUNNER_TEMP/release-diff.txt"
+          if grep -Fxq "$VERSION/" "$RUNNER_TEMP/tags.txt"; then
+            if [ "$current" = "$VERSION" ]; then
+              existing="$RUNNER_TEMP/previous"
+            else
+              existing="$RUNNER_TEMP/existing"
+              svn export --quiet --ignore-externals "$url/tags/$VERSION" "$existing"
+            fi
+            diff -qr "$existing" "$RUNNER_TEMP/package/$SLUG"
+            test "$current" = "$VERSION"
+            echo "Existing tag matches and is already stable; no write needed."
+          else
+            test "$current" != "$VERSION"
+          fi
           cd "$RUNNER_TEMP"
           sha256sum plugin.zip > plugin.zip.sha256
       - uses: actions/upload-artifact@v4
@@ -126,6 +156,11 @@ jobs:
           - slug: opptiai-titles
             version: '1.0.33'
     steps:
+      - name: Install Subversion
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends subversion
+          svn --version --quiet
       - uses: actions/download-artifact@v4
         with:
           name: ${{ matrix.slug }}-${{ matrix.version }}
@@ -149,7 +184,8 @@ jobs:
           if grep -Fxq "$VERSION/" "$RUNNER_TEMP/tags.txt"; then
             svn export --quiet "$url/tags/$VERSION" "$RUNNER_TEMP/existing"
             diff -qr "$RUNNER_TEMP/existing" "$payload"
-            echo "Existing tag matches the QA package; no write needed."
+            svn cat "$url/trunk/readme.txt" | grep -Fx "Stable tag: $VERSION"
+            echo "Existing tag matches the QA package and is stable; no write needed."
             exit 0
           fi
           svn checkout --quiet --depth immediates "$url" "$RUNNER_TEMP/svn"
@@ -170,9 +206,10 @@ jobs:
           for p in sorted(missing,key=lambda p:p.count('/')):
               if not any(p.startswith(parent+'/') for parent in missing if parent!=p):
                   subprocess.run(['svn','rm','--force',p],check=True)
-          subprocess.run(['svn','add','--force','trunk'],check=True)
+          subprocess.run(['svn','add','--force','--no-ignore','trunk'],check=True)
           PY
           svn copy trunk "tags/$VERSION"
+          diff -qr "$payload" "tags/$VERSION"
           svn status
           svn commit trunk "tags/$VERSION" -m "Release $SLUG $VERSION" --username "$SVN_USERNAME" --password "$SVN_PASSWORD" --non-interactive --no-auth-cache
           svn export --quiet "$url/tags/$VERSION" "$RUNNER_TEMP/published"
