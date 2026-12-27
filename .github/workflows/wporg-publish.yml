@@ -1,0 +1,218 @@
+name: Central WordPress.org publisher
+
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/wporg-publish.yml']
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wporg-publish.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+concurrency:
+  group: wporg-central-publisher
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - repo: TheLaughingGod1986/WP-Alt-text-plugin
+            ref: 243d7cdf6fb7e355dd874d548382c2a0641498f1
+            slug: beepbeep-ai-alt-text-generator
+            version: '4.6.149'
+            main: beepbeep-ai-alt-text-generator.php
+          - repo: TheLaughingGod1986/beepbeep-titles
+            ref: 97e927cd1b9e48aa9cdf432690c4a3b70bc25633
+            slug: opptiai-titles
+            version: '1.0.33'
+            main: beepbeep-titles.php
+    steps:
+      - name: Install Subversion
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends subversion
+          svn --version --quiet
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.repo }}
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+          path: source
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          coverage: none
+          tools: composer
+      - uses: actions/setup-node@v4
+        if: matrix.slug == 'opptiai-titles'
+        with:
+          node-version: '20'
+      - name: Alt Text QA and clean build
+        if: matrix.slug == 'beepbeep-ai-alt-text-generator'
+        working-directory: source
+        run: |
+          composer install --no-interaction --prefer-dist
+          vendor/bin/phpunit --configuration phpunit.xml.dist
+          php tests/regression/image-input.php
+          php tests/regression/first-value.php
+          php tests/regression/telemetry-context.php
+          bash scripts/build-plugin-zip.bash "$RUNNER_TEMP/plugin.zip"
+      - name: Titles QA and clean build
+        if: matrix.slug == 'opptiai-titles'
+        working-directory: source
+        run: |
+          npm ci
+          bash scripts/smoke.sh
+          npx wp-scripts test-unit-js --ci
+          bash scripts/run-php-tests.sh
+          php tests/php/first-value-test.php
+          php tests/php/generation-persistence-test.php
+          bash scripts/build-release-zip.sh
+          cp "dist/opptiai-titles-${{ matrix.version }}.zip" "$RUNNER_TEMP/plugin.zip"
+      - name: Inspect and lint release archive
+        env:
+          SLUG: ${{ matrix.slug }}
+          VERSION: ${{ matrix.version }}
+          MAIN: ${{ matrix.main }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, pathlib, re, stat, zipfile
+          slug, version, main = (os.environ[k] for k in ('SLUG','VERSION','MAIN'))
+          archive = pathlib.Path(os.environ['RUNNER_TEMP']) / 'plugin.zip'
+          with zipfile.ZipFile(archive) as z:
+              for item in z.infolist():
+                  p = pathlib.PurePosixPath(item.filename)
+                  assert p.parts and p.parts[0] == slug and '..' not in p.parts and not p.is_absolute()
+                  assert not stat.S_ISLNK(item.external_attr >> 16)
+                  assert not any(x in ('.git','.github','.claude','.cursor','node_modules','tests','scripts','docs') or x.startswith('.env') for x in p.parts[1:])
+                  print(item.filename)
+              php = z.read(f'{slug}/{main}').decode()
+              readme = z.read(f'{slug}/readme.txt').decode()
+              assert re.search(r'^\s*\*\s*Version:\s*'+re.escape(version)+r'\s*$', php, re.M)
+              assert re.search(r'^Stable tag:\s*'+re.escape(version)+r'\s*$', readme, re.M)
+              z.extractall(pathlib.Path(os.environ['RUNNER_TEMP']) / 'package')
+          PY
+          find "$RUNNER_TEMP/package/$SLUG" -name '*.php' -print0 | xargs -0 -r -n1 php -l
+          # Compare with the actual stable release and preflight both tags before any write.
+          url="https://plugins.svn.wordpress.org/$SLUG"
+          svn cat "$url/trunk/readme.txt" > "$RUNNER_TEMP/live-readme.txt"
+          current=$(sed -n 's/^Stable tag:[[:space:]]*//p' "$RUNNER_TEMP/live-readme.txt" | head -n1 | tr -d '\r')
+          python3 - "$current" "$VERSION" <<'PY'
+          import re,sys
+          current,target=sys.argv[1:]
+          assert re.fullmatch(r'\d+(\.\d+)+', current), 'Unexpected live stable tag'
+          assert tuple(map(int,target.split('.'))) >= tuple(map(int,current.split('.'))), 'Refusing rollback'
+          PY
+          svn ls "$url/tags" > "$RUNNER_TEMP/tags.txt"
+          grep -Fxq "$current/" "$RUNNER_TEMP/tags.txt"
+          svn export --quiet --ignore-externals "$url/tags/$current" "$RUNNER_TEMP/previous"
+          diff -qr "$RUNNER_TEMP/previous" "$RUNNER_TEMP/package/$SLUG" > "$RUNNER_TEMP/release-diff.txt" || test "$?" = 1
+          echo "Release diff from stable tag $current to $VERSION:"
+          cat "$RUNNER_TEMP/release-diff.txt"
+          if grep -Fxq "$VERSION/" "$RUNNER_TEMP/tags.txt"; then
+            if [ "$current" = "$VERSION" ]; then
+              existing="$RUNNER_TEMP/previous"
+            else
+              existing="$RUNNER_TEMP/existing"
+              svn export --quiet --ignore-externals "$url/tags/$VERSION" "$existing"
+            fi
+            diff -qr "$existing" "$RUNNER_TEMP/package/$SLUG"
+            test "$current" = "$VERSION"
+            echo "Existing tag matches and is already stable; no write needed."
+          else
+            test "$current" != "$VERSION"
+          fi
+          cd "$RUNNER_TEMP"
+          sha256sum plugin.zip > plugin.zip.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.slug }}-${{ matrix.version }}
+          path: |
+            ${{ runner.temp }}/plugin.zip
+            ${{ runner.temp }}/plugin.zip.sha256
+            ${{ runner.temp }}/release-diff.txt
+          if-no-files-found: error
+
+  publish:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    needs: package
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        include:
+          - slug: beepbeep-ai-alt-text-generator
+            version: '4.6.149'
+          - slug: opptiai-titles
+            version: '1.0.33'
+    steps:
+      - name: Install Subversion
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends subversion
+          svn --version --quiet
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ matrix.slug }}-${{ matrix.version }}
+          path: release
+      - name: Publish verified package to SVN
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SLUG: ${{ matrix.slug }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          test -n "$SVN_USERNAME"
+          test -n "$SVN_PASSWORD"
+          (cd release && sha256sum -c plugin.zip.sha256)
+          unzip -q release/plugin.zip -d "$RUNNER_TEMP/package"
+          payload="$RUNNER_TEMP/package/$SLUG"
+          url="https://plugins.svn.wordpress.org/$SLUG"
+          # Never overwrite an existing release tag. Identical releases are no-ops.
+          svn ls "$url/tags" > "$RUNNER_TEMP/tags.txt"
+          if grep -Fxq "$VERSION/" "$RUNNER_TEMP/tags.txt"; then
+            svn export --quiet "$url/tags/$VERSION" "$RUNNER_TEMP/existing"
+            diff -qr "$RUNNER_TEMP/existing" "$payload"
+            svn cat "$url/trunk/readme.txt" | grep -Fx "Stable tag: $VERSION"
+            echo "Existing tag matches the QA package and is stable; no write needed."
+            exit 0
+          fi
+          svn checkout --quiet --depth immediates "$url" "$RUNNER_TEMP/svn"
+          cd "$RUNNER_TEMP/svn"
+          svn update --quiet --set-depth infinity trunk
+          current=$(sed -n 's/^Stable tag:[[:space:]]*//p' trunk/readme.txt | head -n1 | tr -d '\r')
+          python3 - "$current" "$VERSION" <<'PY'
+          import re,sys
+          current,target=sys.argv[1:]
+          assert re.fullmatch(r'\d+(\.\d+)+', current), 'Unexpected live stable tag'
+          assert tuple(map(int,target.split('.'))) > tuple(map(int,current.split('.'))), 'Refusing rollback or same-version overwrite'
+          PY
+          rsync -a --delete --exclude=.svn "$payload/" trunk/
+          python3 - <<'PY'
+          import subprocess,xml.etree.ElementTree as ET
+          root=ET.fromstring(subprocess.check_output(['svn','status','--xml','trunk']))
+          missing=[e.get('path') for e in root.findall('.//entry') if e.find('wc-status').get('item')=='missing']
+          for p in sorted(missing,key=lambda p:p.count('/')):
+              if not any(p.startswith(parent+'/') for parent in missing if parent!=p):
+                  subprocess.run(['svn','rm','--force',p],check=True)
+          subprocess.run(['svn','add','--force','--no-ignore','trunk'],check=True)
+          PY
+          svn copy trunk "tags/$VERSION"
+          diff -qr "$payload" "tags/$VERSION"
+          svn status
+          svn commit trunk "tags/$VERSION" -m "Release $SLUG $VERSION" --username "$SVN_USERNAME" --password "$SVN_PASSWORD" --non-interactive --no-auth-cache
+          svn export --quiet "$url/tags/$VERSION" "$RUNNER_TEMP/published"
+          diff -qr "$RUNNER_TEMP/published" "$payload"
+          svn cat "$url/trunk/readme.txt" | grep -Fx "Stable tag: $VERSION"
+          echo "Published and verified $SLUG $VERSION"
