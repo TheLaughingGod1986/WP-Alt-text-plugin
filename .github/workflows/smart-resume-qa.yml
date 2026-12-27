@@ -27,14 +27,13 @@ jobs:
           MYSQL_USER: wpqa
           MYSQL_PASSWORD: local-qa-db-only
         ports:
-          - 33060:3306
+          - '33060:3306'
         options: >-
           --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=10
     env:
-      BBAI_QA_WP_PATH: ${{ runner.temp }}/smart-resume-wordpress
       BBAI_QA_BASE_URL: http://127.0.0.1:8888
       BBAI_QA_ADMIN_USER: qa-admin
       BBAI_QA_ADMIN_PASSWORD: isolated-local-fixture-only
@@ -57,6 +56,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Set isolated WordPress path
+        run: echo "BBAI_QA_WP_PATH=$RUNNER_TEMP/smart-resume-wordpress" >> "$GITHUB_ENV"
       - name: Build clean candidate and approved published baseline
         run: |
           bash scripts/build-plugin-zip.bash "$RUNNER_TEMP/candidate.zip"
