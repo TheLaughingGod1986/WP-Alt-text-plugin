@@ -1,5 +1,5 @@
 === OpptiAI Alt Text – AI Image Alt Text Generator ===
-Plugin Name: OpptiAI Alt Text – AI Alt Text Generator for Image SEO
+Plugin Name: OpptiAI Alt Text – AI Image Alt Text Generator
 Contributors: beepbeepv2
 Plugin URI: https://oppti.dev/plugins/alt-text
 Author URI: https://oppti.dev
@@ -125,7 +125,7 @@ Yes. It supports WooCommerce featured images, gallery images and standard WordPr
 
 = Can it generate alt text automatically for new uploads? =
 
-Yes, with Growth or Agency. Turn on Autopilot in Settings so new uploads get AI alt text automatically. On the free and Starter plans, generation is manual.
+Yes, with Growth or Agency. Turn on Autopilot in Settings so new uploads get AI alt text automatically. Without Autopilot (available with Growth or Agency), generation is manual.
 
 = Will it overwrite my existing alt text? =
 
@@ -163,6 +163,13 @@ Privacy policy: https://openai.com/privacy
 Service: PostHog (optional product analytics)
 Purpose: If the site owner opts in, send plugin usage events such as activation status, which screens are opened, feature clicks, whether generation succeeds, and upgrade funnel events. Events carry a random install ID, a one-way site hash, a browser session ID and the WordPress user ID of the admin who triggered the event, never your site URL or email. If the site is connected to an OpptiAI account, events also include your OpptiAI account ID. PostHog may record the IP address of your server. OpptiAI Alt Text does not send ALT text, filenames, image content, API tokens, or license keys in analytics events.
 Privacy policy: https://posthog.com/privacy
+
+Service: Google Fonts (https://fonts.googleapis.com)
+Purpose: Load the Geist and Geist Mono fonts, and the Inter and Manrope fonts, used on the plugin's admin screens.
+When data is sent: By default, when a user opens one of the plugin's pages in WordPress Admin. These fonts are not loaded on the public pages of your site.
+Data sent: The browser requests font stylesheets from fonts.googleapis.com and font files from fonts.gstatic.com. These requests send the IP address and browser user agent of the person viewing the admin screen to Google.
+Terms of service: https://policies.google.com/terms
+Privacy policy: https://policies.google.com/privacy
 
 == Changelog ==
 
@@ -315,7 +322,7 @@ Privacy policy: https://posthog.com/privacy
 = 4.6.120 =
 * Clarified that guests can try generation without signing up or entering card details.
 * Added an impact-led signup modal at the end of the guest trial, showing images improved and ALT coverage gained.
-* Added explicit anonymous-generation properties and complete guest-trial conversion events for PostHog funnels.
+* Added explicit usage properties for generation without an account and complete guest-trial conversion events for PostHog funnels.
 
 = 4.6.119 =
 * Added a live generation progress bar beneath the dashboard action buttons, including current image, total images, and completion percentage.
@@ -355,7 +362,7 @@ Privacy policy: https://posthog.com/privacy
 = 4.6.14 =
 * Refactored the nAi dashboard into smaller PHP components and focused JavaScript modules while preserving existing dashboard behaviour.
 * Split ALT Library generation state helpers into focused legacy-compatible modules for locks, notices, bulk orchestration, API request construction, and row/count/filter state.
-* Added regression coverage and release compliance cleanup for dashboard and ALT Library generation flows.
+* Added regression coverage and release cleanup to follow WordPress.org guidelines for dashboard and ALT Library generation flows.
 
 = 4.6.4 =
 * Fixed background generation persistence so progress survives page navigation, refreshes, and multi-tab sessions across all plugin pages.
