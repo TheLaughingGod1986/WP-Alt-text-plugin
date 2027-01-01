@@ -1,9 +1,9 @@
-=== OpptiAI Alt Text – AI Alt Text Generator for Image SEO ===
+=== OpptiAI Alt Text – AI Image Alt Text Generator ===
 Plugin Name: OpptiAI Alt Text – AI Alt Text Generator for Image SEO
 Contributors: beepbeepv2
 Plugin URI: https://oppti.dev/plugins/alt-text
 Author URI: https://oppti.dev
-Tags: alt text, alt text generator, image seo, ai alt text, woocommerce
+Tags: alt text, alt text generator, image seo, ai alt text, image alt text
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
@@ -12,7 +12,7 @@ License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: beepbeep-ai-alt-text-generator
 
-AI alt text generator for WordPress and WooCommerce. Find missing alt text, then bulk-generate image alt text you can edit any time. Free to try.
+AI alt text generator for WordPress and WooCommerce. Find missing image alt text, then bulk-generate alt text you can edit any time. Free to try.
 
 == Description ==
 
@@ -22,16 +22,16 @@ https://www.youtube.com/watch?v=VLP302GcMBs
 
 OpptiAI Alt Text scans your Media Library and WooCommerce product images and shows your alt text coverage: how many images have missing alt text, how many need review, and which to fix first. It then writes clear, descriptive AI alt text for each image. You can review, edit or regenerate the results at any time. Automatic generation only runs on new uploads that arrive without alt text, and bulk and regenerate only change the images you pick.
 
-Good image alt text does two jobs. It helps Google Images and product search understand each picture, which supports image SEO, and it gives screen-reader users the description they rely on for accessibility. Bulk generation clears a backlog in one run, and Autopilot (Growth or Agency) covers new uploads. There is no OpenAI API key to set up, and the coverage scan is free to try before you sign up.
+Good image alt text does two jobs. It helps Google Images and product search understand each picture, which supports image SEO, and it gives screen-reader users the description they rely on for accessibility. Bulk generation works through a backlog of missing image alt text, and Autopilot (Growth or Agency) covers new uploads. There is no OpenAI API key to set up, and the coverage scan is free to try before you sign up.
 
 = Features =
 
-* **Free alt text coverage scan** of the Media Library and WooCommerce product images, with missing, needs review and optimised counts on one dashboard.
+* **Alt text coverage scan (free to try)** of the Media Library and WooCommerce product images, with missing, needs review and optimised counts on one dashboard.
 * **Next recommended action** so you know which images to fix first.
 * **AI alt text you can edit any time:** review, edit or regenerate any result. Missing alt text is filled first, and you choose when to regenerate anything else.
 * **No OpenAI API key required.** Generation runs through the OpptiAI service, so there is no separate AI key to manage or pay for.
 * **WooCommerce ready** for product featured images and gallery images, without touching your theme or catalogue.
-* **Bulk generation:** select many images, generate them in one run, then review and edit the results. Bulk works within your free allowance, and paid plans add more volume.
+* **Bulk generation:** select many images, generate them in one run, then review and edit the results. Bulk works within your allowance.
 * **Automatic alt text on new uploads** (Autopilot, with Growth or Agency) so coverage does not slip again.
 * **Usage and coverage tracking** so you can see progress over time.
 * **Native wp-admin workflow**, not an external tool bolted on.
@@ -55,9 +55,9 @@ Good image alt text does two jobs. It helps Google Images and product search und
 * **SEO teams** improving image discoverability across content and commerce pages.
 * **Accessibility-focused site owners** improving image descriptions as part of WCAG work.
 
-= Free to try, then paid plans =
+= Free to try =
 
-OpptiAI Alt Text is free to try. Run the coverage scan and generate alt text for your first images before you create an account, and a free account adds a monthly allowance after that. Bulk generation works within the free allowance too. Paid plans add more volume and higher-capacity workflows for larger sites and stores. See [pricing](https://oppti.dev/pricing).
+OpptiAI Alt Text is free to try. Run the coverage scan and generate alt text for your first images before you create an account, and a free account adds a monthly allowance after that. Bulk generation works within your allowance too. Paid plans add more volume and higher-capacity workflows for larger sites and stores. See [pricing](https://oppti.dev/pricing).
 
 = A quick favour =
 
@@ -89,7 +89,7 @@ Your site uses WP-Cron and WordPress mail to send the reminder. Delivery depends
 
 = Is OpptiAI Alt Text free? =
 
-Yes, it is free to try. The coverage scan is free, and you can generate alt text for your first images before you sign up. A free account adds a monthly allowance, which you can use one image at a time or in bulk. Paid plans add more volume.
+Yes, it is free to try. The coverage scan is free to try, and you can generate alt text for your first images before you sign up. An OpptiAI account adds a monthly allowance, which you can use one image at a time or in bulk. Paid plans add more volume.
 
 = Can I see how many images are missing alt text before I sign up? =
 
@@ -101,7 +101,7 @@ No. Generation runs through the OpptiAI service, so you don't have to create, ma
 
 = Can I bulk generate alt text in WordPress? =
 
-Yes. Select the images that need work, generate alt text in one run, then review and edit the results. Bulk generation works within your free allowance; paid plans add more volume for larger libraries.
+Yes. Select the images that need work, generate alt text in one run, then review and edit the results. Bulk generation works within your allowance.
 
 = What happens when I run out of credits? =
 
@@ -137,9 +137,9 @@ Yes, two more free audits. [OpptiAI Titles](https://wordpress.org/plugins/opptia
 
 == Screenshots ==
 
-1. Free scan result: alt text coverage for your Media Library and WooCommerce images, with missing, needs review and optimised counts, shown before you sign up.
+1. Scan result: alt text coverage for your Media Library and WooCommerce images, with missing, needs review and optimised counts, shown before you sign up.
 2. Dashboard overview showing alt text coverage, monthly usage and the next best action for image SEO and accessibility.
-3. Scan your WordPress media library to find missing alt text and images that need review.
+3. Scan your WordPress media library to find missing image alt text and images that need review.
 4. Generate AI alt text in bulk for WordPress and WooCommerce images from one review workspace.
 5. Review, edit and score your AI alt text at any time.
 6. Before and after example: an image with missing alt text gets a descriptive AI-generated alt text.
