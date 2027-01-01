@@ -47,7 +47,7 @@ class BBAI_Telemetry {
 	 * Where an admin made the usage analytics choice. Sent as consent_source on
 	 * the opt-in snapshot events; never stored as the consent source option.
 	 */
-	public const CONSENT_SOURCES = array( 'settings', 'guest_card' );
+	public const CONSENT_SOURCES = array( 'settings', 'guest_card', 'first_value_prompt' );
 
 	public const LIFECYCLE_QUEUE_OPTION = 'bbai_telemetry_lifecycle_queue';
 
