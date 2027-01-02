@@ -149,6 +149,15 @@ jobs:
           grep -Fxq "$current/" "$RUNNER_TEMP/tags.txt"
           svn export --quiet --ignore-externals "$url/tags/$current" "$RUNNER_TEMP/previous"
           diff -qr "$RUNNER_TEMP/previous" "$RUNNER_TEMP/package/$SLUG" > "$RUNNER_TEMP/release-diff.txt" || test "$?" = 1
+          # Validate the distribution against the version checked for this release.
+          case "$SLUG" in
+            beepbeep-ai-alt-text-generator) base=4.6.149 ;;
+            opptiai-titles) base=1.0.33 ;;
+            opptiai-internal-linking) base=0.1.6 ;;
+            opptiai-website-auditor) base=1.0.3 ;;
+            *) exit 1 ;;
+          esac
+          test "$current" = "$base" || test "$current" = "$VERSION"
           echo "Release diff from stable tag $current to $VERSION:"
           cat "$RUNNER_TEMP/release-diff.txt"
           if grep -Fxq "$VERSION/" "$RUNNER_TEMP/tags.txt"; then
