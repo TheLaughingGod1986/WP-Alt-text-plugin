@@ -1,0 +1,54 @@
+name: Verify public WordPress.org downloads
+on:
+  push:
+    branches: [verify/wporg-20270102]
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 53225880080
+          path: approved
+      - name: Verify plugin information and compare every file in the public ZIPs
+        run: |
+          python3 -u - <<'PY'
+          import hashlib,io,json,pathlib,time,urllib.request,urllib.parse,zipfile
+          pending={"beepbeep-ai-alt-text-generator":"4.6.150","opptiai-titles":"1.0.34","opptiai-internal-linking":"0.1.7","opptiai-website-auditor":"1.0.4"}
+          def get(url):
+              req=urllib.request.Request(url,headers={'User-Agent':'OpptiAI release verification/1.0 (+https://oppti.dev)'})
+              with urllib.request.urlopen(req,timeout=25) as r:
+                  return r.read(30000000)
+          def manifest(data):
+              with zipfile.ZipFile(io.BytesIO(data)) as z:
+                  assert len(z.namelist())==len(set(z.namelist()))
+                  return {p.filename:hashlib.sha256(z.read(p)).digest() for p in z.infolist() if not p.is_dir()}
+          for attempt in range(18):
+              for slug,v in list(pending.items()):
+                  query=urllib.parse.urlencode({'action':'plugin_information','request[slug]':slug,'request[fields][sections]':'0'})
+                  try:
+                      info=json.loads(get('https://api.wordpress.org/plugins/info/1.2/?'+query))
+                      print(slug, info.get('version'),info.get('tested'),info.get('download_link'))
+                      url=f'https://downloads.wordpress.org/plugin/{slug}.{v}.zip'
+                      if info.get('version')!=v or info.get('download_link')!=url: continue
+                      raw=get(url)
+                  except (OSError,ValueError) as e:
+                      print(slug,str(e)[:100])
+                      continue
+                  approved=manifest(pathlib.Path(f'approved/{slug}-{v}/plugin.zip').read_bytes())
+                  actual=manifest(raw)
+                  if approved!=actual:
+                      print('Differing files:',[p for p in set(approved)|set(actual) if approved.get(p)!=actual.get(p)][:12])
+                      continue
+                  print('VERIFIED',slug,v,len(actual),'files')
+                  del pending[slug]
+              if not pending: break
+              if attempt<17: time.sleep(30)
+          if pending: raise SystemExit('Unconfirmed: '+str(pending))
+          PY
