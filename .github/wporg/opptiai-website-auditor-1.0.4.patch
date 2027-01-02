@@ -1,0 +1,87 @@
+--- a/readme.txt
++++ b/readme.txt
+@@ -1,17 +1,17 @@
+-=== OpptiAI Website Auditor ===
++=== OpptiAI Website Auditor - SEO Audit and Alt Text Checker ===
+ Contributors: beepbeepv2
+-Tags: seo, seo-audit, seo-checker, site-audit, technical-seo
++Tags: seo, seo audit, seo checker, website audit, alt text checker
+ Requires at least: 6.3
+-Tested up to: 7.1
++Tested up to: 7.2
+ Requires PHP: 8.1
+-Stable tag: 1.0.3
++Stable tag: 1.0.4
+ License: GPLv2 or later
+ License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ 
+-Free WordPress SEO audit plugin: find missing alt text and weak SEO titles and meta descriptions, with guidance on how to fix them.
++Free plugin for a WordPress website audit and SEO check: find missing alt text, SEO title and meta description issues, with fix guidance.
+ 
+ == Description ==
+ 
+-OpptiAI Website Auditor is a free WordPress plugin that checks your site and shows what needs fixing. The scan runs inside WordPress, needs no account, and sends nothing to OpptiAI unless you turn on usage stats. Results in under a minute.
++OpptiAI Website Auditor is a free WordPress plugin that runs a website audit and shows what needs fixing. It works as an SEO checker for missing alt text, SEO titles and meta descriptions. The scan runs inside WordPress, needs no account, and sends nothing to OpptiAI unless you turn on usage stats. Results in under a minute.
+ 
+ It checks:
+@@ -85,5 +85,5 @@
+ = Does the plugin collect any data? =
+ 
+-Not unless you choose to. "Share usage stats" on the Account screen is off by default. If you turn it on, the plugin sends anonymous feature usage to PostHog, as described under External services, and you can turn it off again at any time. Deleting the plugin removes the setting and its random install ID.
++Not unless you choose to. "Share usage stats" on the Account screen is off by default. If you turn it on, the plugin sends feature usage stats to PostHog, as described under External services, and you can turn it off again at any time. Deleting the plugin removes the setting and its random install ID.
+ 
+ = Where can I get help? =
+@@ -93,8 +93,8 @@
+ == Screenshots ==
+ 
+-1. The dashboard after the first scan, with the site score and a summary of what was checked.
+-2. The findings list, showing mixed severities and a next step for each issue.
++1. Website audit dashboard after the first scan, with the site score and a summary of what was checked.
++2. SEO checker findings list, showing mixed severities and a next step for each issue.
+ 3. One finding opened, with why it matters and step-by-step fix guidance.
+-4. Audit results with Alt Text, Titles and Internal Linking data on the same site.
++4. Website audit results with Alt Text, Titles and Internal Linking data on the same site.
+ 
+ == Source code ==
+@@ -103,4 +103,7 @@
+ 
+ == Changelog ==
++
++= 1.0.4 =
++* Updated the directory listing and confirmed compatibility with WordPress 7.2. No changes to audit results.
+ 
+ = 1.0.3 =
+--- a/opptiai-website-auditor.php
++++ b/opptiai-website-auditor.php
+@@ -4,5 +4,5 @@
+  * Plugin URI:        https://oppti.dev/plugins/website-auditor
+  * Description:       Scan your site for missing alt text, SEO title and description gaps and key technical files, with a plain-English explanation of each finding.
+- * Version:           1.0.3
++ * Version:           1.0.4
+  * Author:            OpptiAI
+  * Author URI:        https://oppti.dev
+@@ -17,5 +17,5 @@
+ defined( 'ABSPATH' ) || exit;
+ 
+-define( 'OPPTI_OPT_VERSION', '1.0.3' );
++define( 'OPPTI_OPT_VERSION', '1.0.4' );
+ define( 'OPPTI_OPT_FILE', __FILE__ );
+ define( 'OPPTI_OPT_DIR', plugin_dir_path( __FILE__ ) );
+--- a/package.json
++++ b/package.json
+@@ -1,5 +1,5 @@
+ {
+   "name": "opptiai-website-auditor",
+-  "version": "1.0.3",
++  "version": "1.0.4",
+   "private": true,
+   "description": "Build tooling for the OpptiAI Website Auditor admin app (JSX → one self-contained bundle, React vendored locally).",
+--- a/languages/opptiai-website-auditor.pot
++++ b/languages/opptiai-website-auditor.pot
+@@ -3,5 +3,5 @@
+ msgid ""
+ msgstr ""
+-"Project-Id-Version: OpptiAI Website Auditor 1.0.3\n"
++"Project-Id-Version: OpptiAI Website Auditor 1.0.4\n"
+ "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/opptiai-website-auditor\n"
+ "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"

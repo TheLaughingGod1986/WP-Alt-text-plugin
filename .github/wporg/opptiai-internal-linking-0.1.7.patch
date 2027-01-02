@@ -1,0 +1,142 @@
+--- a/includes/rest-api.php
++++ b/includes/rest-api.php
+@@ -375,4 +375,19 @@
+ 
+ /**
++ * Count words in rendered content consistently for both scan and apply.
++ * Unicode letters and combining marks count as words in languages that use
++ * spaces; apostrophes and hyphens within a word do not split it.
++ * This is not dictionary segmentation for scripts without word separators.
++ */
++function oppti_link_content_word_count( string $html ): int {
++	// Avoid merging adjacent block text, without splitting inline markup.
++	$separated = preg_replace( '#</?(?:address|article|aside|blockquote|br|div|h[1-6]|hr|li|p|section|td|th|tr)\\b[^>]*>#i', ' ', $html );
++	$text      = html_entity_decode( wp_strip_all_tags( null === $separated ? $html : $separated ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
++	$count     = preg_match_all( "/[\\p{L}][\\p{L}\\p{M}\\p{N}]*(?:['’\\-][\\p{L}][\\p{L}\\p{M}\\p{N}]*)*/u", $text, $matches );
++	// Retain a safe fallback for malformed legacy encodings.
++	return false === $count ? str_word_count( $text ) : $count;
++}
++
++/**
+  * The home host, lower-cased and with a leading `www.` stripped, so link
+  * matching treats `example.com` and `www.example.com` as the same site.
+@@ -517,5 +532,5 @@
+ 			'type'     => $p->post_type,
+ 			'url'      => get_permalink( $p ),
+-			'words'    => str_word_count( wp_strip_all_tags( $rendered ) ),
++			'words'    => oppti_link_content_word_count( $rendered ),
+ 			'outbound' => $found,
+ 			'inbound'  => 0,
+@@ -1330,5 +1345,5 @@
+ 	$rendered  = do_shortcode( do_blocks( $content ) );
+ 
+-	$word_count = str_word_count( wp_strip_all_tags( $rendered ) );
++	$word_count = oppti_link_content_word_count( $rendered );
+ 	if ( $word_count < (int) $settings['minWordCount'] ) {
+ 		return new WP_Error(
+--- a/readme.txt
++++ b/readme.txt
+@@ -3,11 +3,11 @@
+ Tags: internal linking, orphan pages, internal links, orphan content, seo
+ Requires at least: 6.3
+-Tested up to: 7.1
++Tested up to: 7.2
+ Requires PHP: 7.4
+-Stable tag: 0.1.6
++Stable tag: 0.1.7
+ License: GPLv2 or later
+ License URI: https://www.gnu.org/licenses/gpl-2.0.html
+ 
+-Find orphan pages in one scan. Runs in WordPress, no account, no credits. Then add the internal links you review.
++Internal linking audit that finds orphan pages in one scan. See your internal links, no account needed, then add the links you choose.
+ 
+ == Description ==
+@@ -15,7 +15,7 @@
+ https://www.youtube.com/watch?v=fRwMftJy54Q
+ 
+-**Find orphan pages in one scan. Runs in WordPress, no account, no credits.**
++**Internal linking audit: find orphan pages in one scan. Runs in WordPress, no account needed.**
+ 
+-An orphan page is a published post or page that no other page on your site links to, so visitors and search engines struggle to reach it. OpptiAI Internal Linking finds those pages, shows the internal links you already have, and lets you add a link after you review it.
++An orphan page is a published post or page that no other page on your site links to, so visitors and search engines struggle to reach it. OpptiAI Internal Linking is an internal linking audit that finds those pages, shows the internal links you already have, and lets you add the links you choose.
+ 
+ The scan runs on your site. It does not need an OpptiAI account, and it does not use credits. AI suggestions stay off until an administrator opts in and you ask for a specific page.
+@@ -25,5 +25,5 @@
+ = Features =
+ 
+-* **Free orphan page scan** that lists published content with no inbound internal links. Pages linked from a navigation menu are not treated as orphans.
++* **Orphan page scan** that lists published content with no inbound internal links. Pages linked from a navigation menu are not treated as orphans.
+ * **Inbound and outbound counts** for every scanned post and page, including links inside blocks and shortcodes.
+ * **Link map** that shows which pages are hubs and which are cut off.
+@@ -51,5 +51,5 @@
+ = Privacy =
+ 
+-This plugin does not contact OpptiAI until an administrator enables "Send page excerpts to OpptiAI" and someone requests suggestions. It does not adopt credentials from Titles or Alt Text unless an administrator enables that in Settings. No personal visitor information is collected. Usage stats are sent only if an administrator turns on "Share usage stats" in Settings (off by default). See the External Services section for details.
++This plugin contacts OpptiAI only after you connect an OpptiAI account and an administrator enables "Send page excerpts to OpptiAI". It then contacts OpptiAI to check your credit balance, including when an administrator opens the plugin, and when you ask for an AI suggestion. It does not adopt credentials from Titles or Alt Text unless an administrator enables that in Settings. No personal visitor information is collected. Usage stats are sent only if an administrator turns on "Share usage stats" in Settings (off by default). See the External Services section for details.
+ 
+ == External Services ==
+@@ -61,5 +61,5 @@
+ Website: https://oppti.dev
+ Purpose: Generate internal-link suggestions between related pages, connect an OpptiAI account, and report available service credits.
+-When data is sent: Only after an administrator enables "Send page excerpts to OpptiAI" in Settings, and only when an Editor or Administrator then requests AI suggestions for a page they can edit, or an administrator views remaining credits. Opening the plugin, scanning, viewing Pages or the Link Map, and applying an approved link do not contact the service.
++When data is sent: Only after an OpptiAI account is connected and an administrator enables "Send page excerpts to OpptiAI" in Settings. The plugin then contacts OpptiAI to check the credit balance, including when an administrator opens the plugin or views remaining credits, and when an Editor or Administrator requests AI suggestions for a page they can edit. Scanning and applying an approved link do not contact the service.
+ Data sent: Site URL; plugin version; a pseudonymous installation and site identifier; a site fingerprint; the connected account license key (and an optional sibling JWT when the administrator has opted in to reuse a sibling account); and, for suggestions, the source page title, URL, a content excerpt, and candidate destination page titles, URLs, and IDs.
+ Privacy Policy: https://oppti.dev/privacy
+@@ -87,11 +87,15 @@
+ A published post or page with no internal link pointing to it from your other content. The scan lists those pages. A page linked from a navigation menu is not counted as an orphan.
+ 
++= How does this help with internal linking? =
++
++It shows which published posts and pages have no internal links pointing to them, and gives every scanned post and page an inbound and outbound link count. You can then add internal links you choose, and each apply saves a revision.
++
+ = Do I need an account to find orphan pages? =
+ 
+-No. The scan, the pages list and the link map run in WordPress and use no credits. An OpptiAI account is only used when you ask for an AI link suggestion.
++No. The scan, the pages list and the link map run in WordPress and use no credits. After you connect an OpptiAI account and enable "Send page excerpts to OpptiAI", the plugin contacts OpptiAI to check your credit balance and when you ask for an AI suggestion.
+ 
+ = Is it free? =
+ 
+-Yes. Finding orphan pages, viewing your internal links and applying a link you have reviewed are free with no account. AI link suggestions are free to try with a free OpptiAI account, which includes a monthly suggestion allowance.
++Yes. Finding orphan pages, viewing your internal links and applying a link you choose need no account. AI link suggestions are free to try with an OpptiAI account, which includes a monthly suggestion allowance.
+ 
+ = Does this add internal links automatically? =
+@@ -117,5 +121,5 @@
+ = How do I connect an OpptiAI account? =
+ 
+-You only need this for AI suggestions. In Settings, enable "Use sibling OpptiAI account" if OpptiAI Titles or Alt Text is already signed in on this site, then save. Also enable "Send page excerpts to OpptiAI" before requesting suggestions. Create an account at https://oppti.dev. Free includes a monthly suggestion allowance.
++You only need this for AI suggestions. In Settings, enable "Use sibling OpptiAI account" if OpptiAI Titles or Alt Text is already signed in on this site, then save. Also enable "Send page excerpts to OpptiAI" before requesting suggestions. Create an account at https://oppti.dev. An OpptiAI account includes a monthly suggestion allowance.
+ 
+ = Are there other OpptiAI plugins? =
+@@ -126,6 +130,6 @@
+ 
+ 1. Dashboard after a scan: pages scanned, internal links, and orphan pages.
+-2. Pages list with inbound and outbound counts.
+-3. Link map showing hubs and pages that are cut off.
++2. Internal links list with inbound and outbound counts for each post and page.
++3. Internal linking map showing hubs and orphan pages that are cut off.
+ 4. Opportunities: AI suggestions only run when you ask for a specific page.
+ 5. Settings: link caps, what to scan and the OpptiAI opt-in.
+@@ -136,4 +140,7 @@
+ 
+ == Changelog ==
++
++= 0.1.7 =
++* Scans and link insertion now count accented and non-Latin words consistently, including words in adjacent paragraphs.
+ 
+ = 0.1.6 =
+--- a/oppti-internal-linking.php
++++ b/oppti-internal-linking.php
+@@ -4,5 +4,5 @@
+  * Plugin URI:        https://oppti.dev/plugins
+  * Description:       Find orphan pages: posts and pages with no internal links. Scan locally, then apply the links you approve.
+- * Version:           0.1.6
++ * Version:           0.1.7
+  * Author:            OpptiAI
+  * Author URI:        https://oppti.dev
+@@ -16,5 +16,5 @@
+ defined( 'ABSPATH' ) || exit;
+ 
+-define( 'OPPTI_LINK_VERSION', '0.1.6' );
++define( 'OPPTI_LINK_VERSION', '0.1.7' );
+ define( 'OPPTI_LINK_FILE', __FILE__ );
+ define( 'OPPTI_LINK_DIR', plugin_dir_path( __FILE__ ) );

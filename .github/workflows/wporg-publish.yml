@@ -24,15 +24,23 @@ jobs:
       matrix:
         include:
           - repo: TheLaughingGod1986/WP-Alt-text-plugin
-            ref: 243d7cdf6fb7e355dd874d548382c2a0641498f1
+            ref: e58d706182c842a258ac39aa835677ecf1c7f035
             slug: beepbeep-ai-alt-text-generator
-            version: '4.6.149'
+            version: '4.6.150'
             main: beepbeep-ai-alt-text-generator.php
           - repo: TheLaughingGod1986/beepbeep-titles
-            ref: 97e927cd1b9e48aa9cdf432690c4a3b70bc25633
+            ref: cbe6257e3ddf63c1f7f3946b6e7b7072451d579c
             slug: opptiai-titles
-            version: '1.0.33'
+            version: '1.0.34'
             main: beepbeep-titles.php
+          - slug: opptiai-internal-linking
+            previous: '0.1.6'
+            version: '0.1.7'
+            main: oppti-internal-linking.php
+          - slug: opptiai-website-auditor
+            previous: '1.0.3'
+            version: '1.0.4'
+            main: opptiai-website-auditor.php
     steps:
       - name: Install Subversion
         run: |
@@ -40,16 +48,39 @@ jobs:
           sudo apt-get install -y --no-install-recommends subversion
           svn --version --quiet
       - uses: actions/checkout@v4
+        if: matrix.repo != ''
         with:
           repository: ${{ matrix.repo }}
           ref: ${{ matrix.ref }}
           persist-credentials: false
           path: source
+      - uses: actions/checkout@v4
+        if: matrix.previous != ''
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/wporg
+      - name: Rebuild from the published tag and verified distribution changes
+        if: matrix.previous != ''
+        env:
+          SLUG: ${{ matrix.slug }}
+          PREVIOUS: ${{ matrix.previous }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          svn export --quiet --ignore-externals "https://plugins.svn.wordpress.org/$SLUG/tags/$PREVIOUS" "$RUNNER_TEMP/$SLUG"
+          manifest="$GITHUB_WORKSPACE/.github/wporg/$SLUG-$VERSION"
+          cd "$RUNNER_TEMP/$SLUG"
+          patch --batch --fuzz=0 -p1 < "$manifest.patch"
+          sha256sum -c "$manifest.sha256"
+          test -z "$(find . \( -name '*.orig' -o -name '*.rej' \) -print -quit)"
+          cd "$RUNNER_TEMP"
+          zip -qr plugin.zip "$SLUG"
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.1'
           coverage: none
-          tools: composer
+          tools: composer, wp-cli
+          extensions: mysqli
       - uses: actions/setup-node@v4
         if: matrix.slug == 'opptiai-titles'
         with:
@@ -98,6 +129,9 @@ jobs:
               readme = z.read(f'{slug}/readme.txt').decode()
               assert re.search(r'^\s*\*\s*Version:\s*'+re.escape(version)+r'\s*$', php, re.M)
               assert re.search(r'^Stable tag:\s*'+re.escape(version)+r'\s*$', readme, re.M)
+              assert 'Tested up to: 7.2' in readme
+              assert len(set(z.namelist())) == len(z.namelist())
+              assert z.testzip() is None
               z.extractall(pathlib.Path(os.environ['RUNNER_TEMP']) / 'package')
           PY
           find "$RUNNER_TEMP/package/$SLUG" -name '*.php' -print0 | xargs -0 -r -n1 php -l
@@ -115,6 +149,15 @@ jobs:
           grep -Fxq "$current/" "$RUNNER_TEMP/tags.txt"
           svn export --quiet --ignore-externals "$url/tags/$current" "$RUNNER_TEMP/previous"
           diff -qr "$RUNNER_TEMP/previous" "$RUNNER_TEMP/package/$SLUG" > "$RUNNER_TEMP/release-diff.txt" || test "$?" = 1
+          # Validate the distribution against the version checked for this release.
+          case "$SLUG" in
+            beepbeep-ai-alt-text-generator) base=4.6.149 ;;
+            opptiai-titles) base=1.0.33 ;;
+            opptiai-internal-linking) base=0.1.6 ;;
+            opptiai-website-auditor) base=1.0.3 ;;
+            *) exit 1 ;;
+          esac
+          test "$current" = "$base" || test "$current" = "$VERSION"
           echo "Release diff from stable tag $current to $VERSION:"
           cat "$RUNNER_TEMP/release-diff.txt"
           if grep -Fxq "$VERSION/" "$RUNNER_TEMP/tags.txt"; then
@@ -132,6 +175,28 @@ jobs:
           fi
           cd "$RUNNER_TEMP"
           sha256sum plugin.zip > plugin.zip.sha256
+      - name: Check activation and deactivation on WordPress 7.2
+        env:
+          SLUG: ${{ matrix.slug }}
+          VERSION: ${{ matrix.version }}
+        run: |
+          set -euo pipefail
+          sudo systemctl start mysql
+          mkdir "$RUNNER_TEMP/wp"
+          cd "$RUNNER_TEMP/wp"
+          wp core download --version=7.2
+          wp config create --dbname=plugin_qa --dbuser=root --dbpass=root --dbhost=127.0.0.1
+          wp config set WP_DEBUG true --raw
+          wp config set WP_DEBUG_LOG true --raw
+          wp config set WP_DEBUG_DISPLAY false --raw
+          wp db create
+          wp core install --url=http://localhost --title=QA --admin_user=testadmin --admin_password="$(openssl rand -hex 20)" --admin_email=qa@example.invalid --skip-email
+          wp config set WP_HTTP_BLOCK_EXTERNAL true --raw
+          wp plugin install "$RUNNER_TEMP/plugin.zip" --activate
+          wp plugin is-active "$SLUG"
+          test "$(wp plugin get "$SLUG" --field=version)" = "$VERSION"
+          wp plugin deactivate "$SLUG"
+          if [ -s wp-content/debug.log ] && grep -F "plugins/$SLUG/" wp-content/debug.log; then exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.slug }}-${{ matrix.version }}
@@ -152,9 +217,13 @@ jobs:
       matrix:
         include:
           - slug: beepbeep-ai-alt-text-generator
-            version: '4.6.149'
+            version: '4.6.150'
           - slug: opptiai-titles
-            version: '1.0.33'
+            version: '1.0.34'
+          - slug: opptiai-internal-linking
+            version: '0.1.7'
+          - slug: opptiai-website-auditor
+            version: '1.0.4'
     steps:
       - name: Install Subversion
         run: |
@@ -198,6 +267,8 @@ jobs:
           assert re.fullmatch(r'\d+(\.\d+)+', current), 'Unexpected live stable tag'
           assert tuple(map(int,target.split('.'))) > tuple(map(int,current.split('.'))), 'Refusing rollback or same-version overwrite'
           PY
+          svn export --quiet --ignore-externals "$url/tags/$current" "$RUNNER_TEMP/baseline"
+          diff -qr "$RUNNER_TEMP/baseline" trunk
           rsync -a --delete --exclude=.svn "$payload/" trunk/
           python3 - <<'PY'
           import subprocess,xml.etree.ElementTree as ET
@@ -211,7 +282,7 @@ jobs:
           svn copy trunk "tags/$VERSION"
           diff -qr "$payload" "tags/$VERSION"
           svn status
-          svn commit trunk "tags/$VERSION" -m "Release $SLUG $VERSION" --username "$SVN_USERNAME" --password "$SVN_PASSWORD" --non-interactive --no-auth-cache
+          printf '%s\n' "$SVN_PASSWORD" | svn commit trunk "tags/$VERSION" -m "Release $SLUG $VERSION" --username "$SVN_USERNAME" --password-from-stdin --non-interactive --no-auth-cache
           svn export --quiet "$url/tags/$VERSION" "$RUNNER_TEMP/published"
           diff -qr "$RUNNER_TEMP/published" "$payload"
           svn cat "$url/trunk/readme.txt" | grep -Fx "Stable tag: $VERSION"
