@@ -7,7 +7,7 @@ Tags: alt text, alt text generator, image seo, ai alt text, image alt text
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 4.6.149
+Stable tag: 4.6.150
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 Text Domain: beepbeep-ai-alt-text-generator
@@ -172,6 +172,9 @@ Terms of service: https://policies.google.com/terms
 Privacy policy: https://policies.google.com/privacy
 
 == Changelog ==
+
+= 4.6.150 =
+* Smart Resume now uses your available credits and keeps manual editing available when you run out.
 
 = 4.6.149 =
 * See your next confirmed credit reset time and download a calendar reminder.
@@ -400,6 +403,9 @@ Privacy policy: https://policies.google.com/privacy
 * Maintenance release.
 
 == Upgrade Notice ==
+
+= 4.6.150 =
+Smart Resume now uses your available credits and keeps manual editing available when you run out.
 
 = 4.6.149 =
 See your confirmed credit balance and next reset, set an optional reminder, and check how many images still need alt text.
